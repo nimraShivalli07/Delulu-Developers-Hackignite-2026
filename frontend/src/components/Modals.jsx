@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Download, FileSpreadsheet, MailPlus, Settings, Upload, X } from 'lucide-react'
+import { CheckCircle2, Download, FileSpreadsheet, Mail, MailPlus, Settings, Upload, X } from 'lucide-react'
+import { syncMailboxEmails, testMailboxConnection } from '../api'
 import { downloadSampleCsv } from '../utils'
 
 function ModalShell({ title, subtitle, icon: Icon, onClose, children }) {
@@ -409,6 +410,181 @@ export function SlaSettingsModal({ open, onClose, initialConfig, onSave }) {
             className="rounded-[6px] bg-[#3B1319] px-4 py-2 text-xs font-semibold text-white hover:bg-[#52262B] disabled:opacity-50"
           >
             {saving ? 'Saving...' : 'Save SLA Rules'}
+          </button>
+        </div>
+      </form>
+    </ModalShell>
+  )
+}
+
+export function ConnectMailboxModal({ open, onClose, defaultEmail, onSynced }) {
+  const [provider, setProvider] = useState('gmail')
+  const [email, setEmail] = useState(defaultEmail || '')
+  const [password, setPassword] = useState('')
+  const [imapHost, setImapHost] = useState('')
+  const [imapPort, setImapPort] = useState(993)
+  const [limit, setLimit] = useState(8)
+  const [testing, setTesting] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const [statusMsg, setStatusMsg] = useState('')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (defaultEmail && defaultEmail !== 'admin@correspond.io') {
+      setEmail(defaultEmail)
+    }
+  }, [defaultEmail, open])
+
+  if (!open) return null
+
+  const buildPayload = () => ({
+    provider,
+    email: email.trim(),
+    password,
+    imap_host: provider === 'custom' ? imapHost.trim() : undefined,
+    imap_port: Number(imapPort) || 993,
+    limit: Number(limit) || 8,
+  })
+
+  const handleTest = async () => {
+    setError('')
+    setStatusMsg('')
+    setTesting(true)
+    try {
+      const res = await testMailboxConnection(buildPayload())
+      setStatusMsg(`Connected! Found ${res.inbox_count} email(s) in INBOX.`)
+    } catch (err) {
+      setError(err.message || 'Connection test failed')
+    } finally {
+      setTesting(false)
+    }
+  }
+
+  const handleSync = async (e) => {
+    e.preventDefault()
+    setError('')
+    setStatusMsg('')
+    setSyncing(true)
+    try {
+      const res = await syncMailboxEmails(buildPayload())
+      await onSynced(res, email.trim())
+      setPassword('')
+      onClose()
+    } catch (err) {
+      setError(err.message || 'Mailbox sync failed')
+    } finally {
+      setSyncing(false)
+    }
+  }
+
+  return (
+    <ModalShell
+      title="Connect & Sync Real Email Inbox"
+      subtitle="Pull latest emails from Gmail, Outlook, Yahoo, or Custom IMAP over SSL"
+      icon={Mail}
+      onClose={onClose}
+    >
+      <form onSubmit={handleSync} className="space-y-3">
+        {error && (
+          <div className="rounded-lg border border-[#8D3A3C]/30 bg-[#F6E5E3] px-3 py-2 text-xs font-semibold text-[#8D3A3C]">
+            {error}
+          </div>
+        )}
+        {statusMsg && (
+          <div className="flex items-center gap-1.5 rounded-lg border border-[#60765B]/30 bg-[#EAF0E7] px-3 py-2 text-xs font-semibold text-[#5D7258]">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{statusMsg}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            ['gmail', 'Gmail / Google'],
+            ['outlook', 'Outlook / 365'],
+            ['yahoo', 'Yahoo Mail'],
+            ['custom', 'Custom IMAP'],
+          ].map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setProvider(id)}
+              className={`rounded-[6px] border px-2.5 py-1.5 text-xs font-semibold ${
+                provider === id
+                  ? 'border-[#3B1319] bg-[#3B1319] text-white'
+                  : 'border-[#EAE5DD] bg-[#FAF9F6] text-[#280B0F]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <input
+          type="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Email address (e.g. you@gmail.com)"
+          className="w-full rounded-lg border border-[#EAE5DD] bg-[#FAF9F6] px-3 py-2 text-xs"
+        />
+
+        <input
+          type="password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder={provider === 'gmail' ? '16-char Google App Password' : 'Email password / App Password'}
+          className="w-full rounded-lg border border-[#EAE5DD] bg-[#FAF9F6] px-3 py-2 text-xs"
+        />
+
+        {provider === 'custom' && (
+          <div className="grid grid-cols-3 gap-2">
+            <input
+              type="text"
+              required
+              value={imapHost}
+              onChange={(e) => setImapHost(e.target.value)}
+              placeholder="imap.domain.com"
+              className="col-span-2 rounded-lg border border-[#EAE5DD] bg-[#FAF9F6] px-3 py-2 text-xs"
+            />
+            <input
+              type="number"
+              value={imapPort}
+              onChange={(e) => setImapPort(e.target.value)}
+              className="rounded-lg border border-[#EAE5DD] bg-[#FAF9F6] px-3 py-2 text-xs"
+            />
+          </div>
+        )}
+
+        <div className="flex items-center justify-between text-xs text-[#61564D]">
+          <span>Latest emails to fetch:</span>
+          <select
+            value={limit}
+            onChange={(e) => setLimit(Number(e.target.value))}
+            className="rounded border border-[#EAE5DD] bg-white px-2 py-1 font-semibold text-[#280B0F]"
+          >
+            <option value={5}>5 emails</option>
+            <option value={8}>8 emails</option>
+            <option value={12}>12 emails</option>
+            <option value={20}>20 emails</option>
+          </select>
+        </div>
+
+        <div className="flex items-center justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onClick={handleTest}
+            disabled={testing || syncing}
+            className="rounded-[6px] border border-[#EAE5DD] bg-[#F2EDE6] px-3 py-2 text-xs font-semibold text-[#3B1319]"
+          >
+            {testing ? 'Testing...' : 'Test Login'}
+          </button>
+          <button
+            type="submit"
+            disabled={syncing || testing}
+            className="rounded-[6px] bg-[#3B1319] px-4 py-2 text-xs font-semibold text-white hover:bg-[#52262B] disabled:opacity-50"
+          >
+            {syncing ? 'Syncing...' : 'Sync Real Inbox'}
           </button>
         </div>
       </form>

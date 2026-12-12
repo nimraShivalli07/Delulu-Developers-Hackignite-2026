@@ -10,11 +10,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from database import Message, Ticket, get_db, init_db
+from imap_service import fetch_inbox_emails, test_imap_login
 from sample_data import build_sample_emails
 from schemas import (
     BulkUploadResponse,
     EmailIngestRequest,
     IngestResponse,
+    MailboxSyncRequest,
     SlaConfigPayload,
     StatsResponse,
     TicketOut,
@@ -59,6 +61,45 @@ app.add_middleware(
 def health_check():
     """Simple healthcheck endpoint."""
     return {"status": "ok"}
+
+
+@app.post("/api/mailbox/test")
+def test_mailbox_connection(payload: MailboxSyncRequest):
+    """Verify real email IMAP credentials without persisting the password."""
+    try:
+        inbox_count = test_imap_login(
+            provider=payload.provider,
+            email_address=payload.email,
+            password=payload.password,
+            imap_host=payload.imap_host,
+            imap_port=payload.imap_port,
+        )
+        return {
+            "status": "connected",
+            "provider": payload.provider,
+            "email": payload.email,
+            "inbox_count": inbox_count,
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/mailbox/sync", response_model=BulkUploadResponse)
+def sync_real_mailbox(payload: MailboxSyncRequest, db: Session = Depends(get_db)):
+    """Fetch latest emails from a real IMAP inbox and triage them into triage.db."""
+    try:
+        emails = fetch_inbox_emails(
+            provider=payload.provider,
+            email_address=payload.email,
+            password=payload.password,
+            imap_host=payload.imap_host,
+            imap_port=payload.imap_port,
+            limit=payload.limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return _process_email_batch(db, emails)
 
 
 @app.post("/api/emails/ingest", response_model=IngestResponse)

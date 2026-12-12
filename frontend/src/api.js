@@ -81,3 +81,19 @@ export function updateSlaConfig(payload) {
     body: JSON.stringify(payload),
   })
 }
+
+export function testMailboxConnection(payload) {
+  return request('/api/mailbox/test', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function syncMailboxEmails(payload) {
+  return request('/api/mailbox/sync', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}

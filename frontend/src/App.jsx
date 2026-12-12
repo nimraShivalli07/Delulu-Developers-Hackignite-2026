@@ -20,7 +20,12 @@ import FilterBar from './components/FilterBar'
 import HeaderBar from './components/HeaderBar'
 import KanbanBoard from './components/KanbanBoard'
 import LoginScreen from './components/LoginScreen'
-import { PasteEmailModal, SlaSettingsModal, UploadFileModal } from './components/Modals'
+import {
+  ConnectMailboxModal,
+  PasteEmailModal,
+  SlaSettingsModal,
+  UploadFileModal,
+} from './components/Modals'
 import QueueDeskView from './components/QueueDeskView'
 import Sidebar from './components/Sidebar'
 import TicketDetailDrawer from './components/TicketDetailDrawer'
@@ -72,6 +77,7 @@ export default function App() {
   const [selectedTicketId, setSelectedTicketId] = useState(null)
 
   // Modals
+  const [connectOpen, setConnectOpen] = useState(false)
   const [pasteOpen, setPasteOpen] = useState(false)
   const [uploadOpen, setUploadOpen] = useState(false)
   const [slaOpen, setSlaOpen] = useState(false)
@@ -144,6 +150,7 @@ export default function App() {
         document.getElementById('board-search-input')?.focus()
       } else if (e.key === 'Escape') {
         setSelectedTicketId(null)
+        setConnectOpen(false)
         setPasteOpen(false)
         setUploadOpen(false)
         setSlaOpen(false)
@@ -322,9 +329,11 @@ export default function App() {
   if (!user) {
     return (
       <LoginScreen
-        onLogin={(u) => {
+        onLogin={async (u, loginToast) => {
           localStorage.setItem('correspond_user', JSON.stringify(u))
           setUser(u)
+          await refreshBoard()
+          if (loginToast) showToast(loginToast)
         }}
       />
     )
@@ -356,6 +365,7 @@ export default function App() {
           stats={stats}
           loadingSample={loadingSample}
           onLoadSample={handleLoadSample}
+          onOpenConnectMailbox={() => setConnectOpen(true)}
           onOpenPaste={() => setPasteOpen(true)}
           onOpenUpload={() => setUploadOpen(true)}
           onOpenSla={handleOpenSla}
@@ -491,6 +501,18 @@ export default function App() {
         onClose={() => setSelectedTicketId(null)}
         onPatchTicket={handlePatchTicket}
         onMoveToBin={handleMoveToBin}
+      />
+
+      <ConnectMailboxModal
+        open={connectOpen}
+        onClose={() => setConnectOpen(false)}
+        defaultEmail={user.email}
+        onSynced={async (res, syncedEmail) => {
+          await refreshBoard()
+          showToast(
+            `Synced ${res.processed} real email(s) from ${syncedEmail}: ${res.created_tickets} created, ${res.escalated_follow_ups} escalated, ${res.duplicates_prevented} duplicate(s) blocked.`
+          )
+        }}
       />
 
       <PasteEmailModal

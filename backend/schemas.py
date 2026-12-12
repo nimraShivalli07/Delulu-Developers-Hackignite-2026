@@ -140,3 +140,14 @@ class StatsResponse(BaseModel):
     by_status: Dict[str, int]
     by_category: Dict[str, int]
     by_urgency: Dict[str, int]
+
+
+class MailboxSyncRequest(BaseModel):
+    """Credentials for connecting & syncing a real IMAP mailbox (used in-memory only)."""
+
+    provider: Literal["gmail", "google", "outlook", "yahoo", "custom"] = "gmail"
+    email: str = Field(..., min_length=3)
+    password: str = Field(..., min_length=1)
+    imap_host: Optional[str] = None
+    imap_port: int = Field(default=993, ge=1, le=65535)
+    limit: int = Field(default=8, ge=1, le=25)

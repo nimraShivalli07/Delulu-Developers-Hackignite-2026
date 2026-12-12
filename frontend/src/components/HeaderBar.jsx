@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Flame,
   Inbox,
+  Mail,
   MailPlus,
   Menu,
   Settings,
@@ -54,6 +55,7 @@ export default function HeaderBar({
   stats,
   loadingSample,
   onLoadSample,
+  onOpenConnectMailbox,
   onOpenPaste,
   onOpenUpload,
   onOpenSla,
@@ -108,6 +110,15 @@ export default function HeaderBar({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenConnectMailbox}
+              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#C6B39A] bg-[#F2EDE6] px-3 py-2 text-xs font-semibold text-[#3B1319] transition hover:bg-[#EDE7DE]"
+            >
+              <Mail className="h-3.5 w-3.5 text-[#3B1319]" />
+              Connect Real Email
+            </button>
+
             <button
               type="button"
               onClick={onLoadSample}
