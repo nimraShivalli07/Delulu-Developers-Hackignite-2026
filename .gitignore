@@ -1,4 +1,10 @@
+.env
 backend/.env
+*.env
+!.env.example
+!backend/.env.example
+client_secret_*.json
+backend/client_secret_*.json
 backend/.venv/
 backend/triage.db
 backend/__pycache__/
