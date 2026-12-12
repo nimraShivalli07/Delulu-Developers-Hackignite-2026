@@ -1,8 +1,5 @@
 export const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000'
 
-export const GOOGLE_OAUTH_LOGIN_URL = `${API_BASE}/api/auth/google/login`
-export const GOOGLE_OAUTH_CONNECT_URL = `${API_BASE}/api/auth/google/connect`
-
 async function request(path, options = {}) {
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
@@ -29,12 +26,12 @@ export function checkHealth() {
   return request('/health')
 }
 
-export function fetchGoogleOAuthStatus() {
-  return request('/api/auth/google/status')
-}
-
 export function fetchCurrentUser() {
   return request('/api/auth/me')
+}
+
+export function launchDemoInbox() {
+  return request('/api/auth/demo-inbox', { method: 'POST' })
 }
 
 export function imapLogin(payload) {
@@ -124,12 +121,6 @@ export function updateSlaConfig(payload) {
 
 export function syncInboxNow(maxResults = 25) {
   return request(`/api/mailbox/sync-now?max_results=${maxResults}`, {
-    method: 'POST',
-  })
-}
-
-export function syncGmailOAuth(maxResults = 25) {
-  return request(`/api/mailbox/sync-gmail?max_results=${maxResults}`, {
     method: 'POST',
   })
 }

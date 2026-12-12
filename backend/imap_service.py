@@ -143,8 +143,8 @@ def _format_imap_error(provider: str, exc: Exception, email_address: str = "") -
     ):
         if provider.lower() in {"gmail", "google"}:
             return (
-                "Email or password was rejected by Google. Normal Gmail passwords are blocked here — "
-                "use Continue with Google or a 16-character Google App Password (myaccount.google.com/apppasswords)."
+                "Invalid email or password. If using Gmail, generate a 16-character Google App Password "
+                "(myaccount.google.com/apppasswords) instead of your normal password."
             )
         return "Invalid email or password. Please verify your email credentials or use an App Password if 2-Step Verification is enabled."
     return "Could not connect to your email provider. Please check your email address and try again."

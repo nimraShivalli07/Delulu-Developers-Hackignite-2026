@@ -9,20 +9,13 @@ from urllib.parse import urlencode
 
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from assistant_service import handle_assistant_query
 from database import EmailAccount, Message, Ticket, User, get_db, init_db
 from imap_service import fetch_inbox_emails, resolve_imap_server, test_imap_login
-from oauth_service import (
-    complete_google_oauth_callback,
-    create_google_auth_url,
-    fetch_gmail_api_messages,
-    get_google_oauth_config,
-    is_google_oauth_configured,
-    revoke_and_purge_user_data,
-)
+from mail_tm_service import fetch_mail_tm_messages, provision_mail_tm_account
+from oauth_service import revoke_and_purge_user_data
 from sample_data import build_sample_emails
 from schemas import (
     AssistantChatRequest,
@@ -126,74 +119,83 @@ def _serialize_user_session(db: Session, user: User) -> dict:
 
 @app.get("/api/auth/google/status")
 def google_oauth_status():
-    """Report whether Google OAuth client credentials are configured in .env."""
-    cfg = get_google_oauth_config()
+    """Google OAuth login is disabled to prevent disabled_client errors."""
     return {
-        "configured": is_google_oauth_configured(),
-        "redirect_uri": cfg["redirect_uri"],
-        "frontend_url": cfg["frontend_url"],
+        "configured": False,
+        "disabled": True,
     }
 
 
 @app.get("/api/auth/google/login")
-def google_oauth_login(db: Session = Depends(get_db)):
-    """Start Google OAuth 2.0 + PKCE login flow."""
-    try:
-        url = create_google_auth_url(db, intent="login")
-        return RedirectResponse(url=url)
-    except ValueError as exc:
-        cfg = get_google_oauth_config()
-        params = urlencode({"oauth_error": str(exc)})
-        return RedirectResponse(url=f"{cfg['frontend_url']}/?{params}")
-
-
 @app.get("/api/auth/google/connect")
-def google_oauth_connect(
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    """Start Google OAuth 2.0 + PKCE flow to connect Gmail for an already-authenticated user."""
-    try:
-        url = create_google_auth_url(db, intent="connect_gmail", user_id=current_user.id)
-        return RedirectResponse(url=url)
-    except ValueError as exc:
-        cfg = get_google_oauth_config()
-        params = urlencode({"oauth_error": str(exc)})
-        return RedirectResponse(url=f"{cfg['frontend_url']}/?{params}")
-
-
 @app.get("/api/auth/google/callback")
-def google_oauth_callback(
-    code: Optional[str] = Query(default=None),
-    state: Optional[str] = Query(default=None),
-    error: Optional[str] = Query(default=None),
+def google_oauth_disabled():
+    """Disable all Google OAuth redirect and callback endpoints cleanly."""
+    raise HTTPException(
+        status_code=410,
+        detail="Google OAuth login is disabled. Use Email + App Password or Launch Live Demo Inbox.",
+    )
+
+
+@app.post("/api/auth/demo-inbox")
+def launch_live_demo_inbox(
+    response: Response,
     db: Session = Depends(get_db),
 ):
-    """Handle Google OAuth callback, verify CSRF state, encrypt tokens, sync Gmail, set HttpOnly cookie."""
-    cfg = get_google_oauth_config()
-    if error:
-        return RedirectResponse(url=f"{cfg['frontend_url']}/?{urlencode({'oauth_error': error})}")
-    if not code or not state:
-        return RedirectResponse(
-            url=f"{cfg['frontend_url']}/?{urlencode({'oauth_error': 'Missing OAuth code or state'})}"
-        )
-
+    """
+    Provision a real temporary Mail.tm inbox (https://api.mail.tm), persist an isolated
+    demo workspace in SQLite, populate starter triage tickets, and set an HttpOnly session cookie.
+    """
     try:
-        user, _intent = complete_google_oauth_callback(db, code=code, state=state)
-        synced_count = 0
-        try:
-            gmail_emails = fetch_gmail_api_messages(db, user, max_results=25)
-            batch = _process_email_batch(db, gmail_emails, user_id=user.id)
-            synced_count = batch.processed
-        except Exception:
-            synced_count = 0
-
-        redirect_url = f"{cfg['frontend_url']}/?{urlencode({'oauth': 'connected', 'synced': synced_count})}"
-        resp = RedirectResponse(url=redirect_url)
-        set_session_cookie(resp, user)
-        return resp
+        addr, pw, token = provision_mail_tm_account()
     except ValueError as exc:
-        return RedirectResponse(url=f"{cfg['frontend_url']}/?{urlencode({'oauth_error': str(exc)})}")
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    user = User(
+        email=addr,
+        name="Live Demo Inbox",
+        auth_provider="mail_tm",
+        created_at=now_iso,
+    )
+    db.add(user)
+    db.flush()
+
+    acct = EmailAccount(
+        user_id=user.id,
+        provider="mail_tm",
+        email_address=addr,
+        encrypted_access_token=encrypt_secret(token),
+        encrypted_imap_password=encrypt_secret(pw),
+        last_synced_at=now_iso,
+        created_at=now_iso,
+        updated_at=now_iso,
+    )
+    db.add(acct)
+    db.commit()
+    db.refresh(user)
+
+    synced_count = 0
+    created_count = 0
+    try:
+        live_emails = fetch_mail_tm_messages(db, acct, max_results=25)
+        if live_emails:
+            batch = _process_email_batch(db, live_emails, user_id=user.id)
+            synced_count += batch.processed
+            created_count += batch.created_tickets
+    except Exception:
+        pass
+
+    sample_batch = _process_email_batch(db, build_sample_emails(), user_id=user.id)
+    set_session_cookie(response, user)
+    write_audit_log(db, user.id, "demo_inbox_login", f"Provisioned live Mail.tm inbox {addr}")
+    session_data = _serialize_user_session(db, user)
+    session_data["initial_sync"] = {
+        "processed": synced_count + sample_batch.processed,
+        "created_tickets": created_count + sample_batch.created_tickets,
+        "live_address": addr,
+    }
+    return session_data
 
 
 @app.post("/api/auth/verify-email")
@@ -345,7 +347,7 @@ def sync_connected_inbox_now(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Sync latest inbox emails for current_user using their stored OAuth or encrypted IMAP account."""
+    """Sync latest inbox emails for current_user using their stored Mail.tm or encrypted IMAP account."""
     acct = (
         db.query(EmailAccount)
         .filter(EmailAccount.user_id == current_user.id)
@@ -355,16 +357,18 @@ def sync_connected_inbox_now(
     if acct is None:
         raise HTTPException(
             status_code=400,
-            detail="No connected email account found. Sign in with Google or connect an IMAP App Password.",
+            detail="No connected email account found. Sign in with Email + Password or Launch Live Demo Inbox.",
         )
 
     try:
-        if acct.provider == "gmail_oauth":
-            emails = fetch_gmail_api_messages(db, current_user, max_results=max_results)
+        if acct.provider == "mail_tm":
+            emails = fetch_mail_tm_messages(db, acct, max_results=max_results)
+        elif acct.provider == "gmail_oauth":
+            raise ValueError("Google OAuth sign-in is disabled. Please connect with Email + App Password or Live Demo Inbox.")
         else:
             raw_pwd = decrypt_secret(acct.encrypted_imap_password)
             if not raw_pwd:
-                raise ValueError("Stored IMAP credentials are missing. Please reconnect your email account.")
+                raise ValueError("Stored mailbox credentials are missing. Please reconnect your email account.")
             emails = fetch_inbox_emails(
                 provider=None,
                 email_address=acct.email_address,
@@ -389,15 +393,11 @@ def sync_gmail_oauth(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Fetch latest inbox messages via Gmail API using encrypted OAuth tokens."""
-    try:
-        emails = fetch_gmail_api_messages(db, current_user, max_results=max_results)
-    except ValueError as exc:
-        msg = str(exc)
-        status_code = 401 if "revoked" in msg.lower() or "expired" in msg.lower() else 400
-        raise HTTPException(status_code=status_code, detail=msg) from exc
-
-    return _process_email_batch(db, emails, user_id=current_user.id)
+    """Disabled Google OAuth sync endpoint."""
+    raise HTTPException(
+        status_code=410,
+        detail="Google OAuth sync is disabled. Use Sync Inbox Now instead.",
+    )
 
 
 @app.post("/api/mailbox/test")

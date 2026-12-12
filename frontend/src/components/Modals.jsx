@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, CheckCircle2, Download, Eye, EyeOff, FileSpreadsheet, Mail, MailPlus, Settings, ShieldCheck, Upload, X } from 'lucide-react'
-import { GOOGLE_OAUTH_CONNECT_URL, fetchGoogleOAuthStatus, syncGmailOAuth, syncMailboxEmails, testMailboxConnection } from '../api'
+import { AlertTriangle, CheckCircle2, Download, Eye, EyeOff, FileSpreadsheet, Mail, MailPlus, Settings, Upload, X } from 'lucide-react'
+import { syncMailboxEmails, testMailboxConnection } from '../api'
 import { downloadSampleCsv } from '../utils'
 
 function ModalShell({ title, subtitle, icon: Icon, onClose, children }) {
@@ -417,9 +417,8 @@ export function SlaSettingsModal({ open, onClose, initialConfig, onSave }) {
   )
 }
 
-export function ConnectMailboxModal({ open, onClose, defaultEmail, connectedAccounts = [], onSynced }) {
-  const [provider, setProvider] = useState('gmail_oauth')
-  const [oauthConfigured, setOauthConfigured] = useState(false)
+export function ConnectMailboxModal({ open, onClose, defaultEmail, onSynced }) {
+  const [provider, setProvider] = useState('gmail')
   const [email, setEmail] = useState(defaultEmail || '')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -429,13 +428,8 @@ export function ConnectMailboxModal({ open, onClose, defaultEmail, connectedAcco
   const [statusMsg, setStatusMsg] = useState('')
   const [error, setError] = useState('')
 
-  const hasGmailOAuth = connectedAccounts.some((a) => a.provider === 'gmail_oauth')
-
   useEffect(() => {
     if (!open) return
-    fetchGoogleOAuthStatus()
-      .then((res) => setOauthConfigured(Boolean(res.configured)))
-      .catch(() => {})
     if (defaultEmail && defaultEmail !== 'admin@correspond.io') {
       setEmail(defaultEmail)
     }
@@ -450,28 +444,13 @@ export function ConnectMailboxModal({ open, onClose, defaultEmail, connectedAcco
     limit: Number(limit) || 8,
   })
 
-  const handleSyncGmailOAuth = async () => {
-    setError('')
-    setStatusMsg('')
-    setSyncing(true)
-    try {
-      const res = await syncGmailOAuth(25)
-      await onSynced(res, connectedAccounts.find((a) => a.provider === 'gmail_oauth')?.email_address || 'Gmail')
-      onClose()
-    } catch (err) {
-      setError(err.message || 'Gmail sync failed')
-    } finally {
-      setSyncing(false)
-    }
-  }
-
   const handleTest = async () => {
     setError('')
     setStatusMsg('')
     setTesting(true)
     try {
       const res = await testMailboxConnection(buildPayload())
-      setStatusMsg(`Connected! Found ${res.inbox_count} email(s) in INBOX.`)
+      setStatusMsg(`Connected! Found ${res.inbox_count} email(s) in inbox.`)
     } catch (err) {
       setError(err.message || 'Connection test failed')
     } finally {
@@ -518,7 +497,7 @@ export function ConnectMailboxModal({ open, onClose, defaultEmail, connectedAcco
 
         <div className="grid grid-cols-2 gap-2">
           {[
-            ['gmail_oauth', 'Gmail'],
+            ['gmail', 'Gmail'],
             ['outlook', 'Outlook'],
             ['yahoo', 'Yahoo'],
             ['custom', 'Other Email'],
@@ -542,131 +521,72 @@ export function ConnectMailboxModal({ open, onClose, defaultEmail, connectedAcco
           ))}
         </div>
 
-        {provider === 'gmail_oauth' ? (
-          <div className="space-y-3 rounded-[8px] border border-[#EAE5DD] bg-[#FAF9F6] p-4">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#3B1319]">
-              <ShieldCheck className="h-4 w-4 text-[#60765B]" />
-              <span>Read-only inbox access — no password needed</span>
-            </div>
-            {hasGmailOAuth ? (
-              <div className="space-y-2.5">
-                <p className="text-xs text-[#61564D]">
-                  Gmail connected:{' '}
-                  <strong className="text-[#280B0F]">
-                    {connectedAccounts.find((a) => a.provider === 'gmail_oauth')?.email_address}
-                  </strong>
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={syncing}
-                    onClick={handleSyncGmailOAuth}
-                    className="flex-1 rounded-[6px] bg-[#3B1319] px-4 py-2 text-xs font-semibold text-white hover:bg-[#52262B] disabled:opacity-50"
-                  >
-                    {syncing ? 'Syncing Gmail...' : 'Fetch Latest 25 Gmail Messages'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      window.location.href = GOOGLE_OAUTH_CONNECT_URL
-                    }}
-                    className="rounded-[6px] border border-[#EAE5DD] bg-white px-3 py-2 text-xs font-semibold text-[#3B1319]"
-                  >
-                    Reconnect
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                <p className="text-xs text-[#61564D]">
-                  {oauthConfigured
-                    ? 'Sign in securely with Google to sync your latest inbox messages.'
-                    : 'Google Sign-In needs to be enabled in Google Cloud Console first.'}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!oauthConfigured) {
-                      setError('Google Sign-In is not configured yet.')
-                      return
-                    }
-                    window.location.href = GOOGLE_OAUTH_CONNECT_URL
-                  }}
-                  className="w-full rounded-[6px] bg-[#3B1319] px-4 py-2 text-xs font-semibold text-white hover:bg-[#52262B]"
-                >
-                  Connect with Google
-                </button>
-              </div>
-            )}
+        <form onSubmit={handleSync} className="space-y-3">
+          <div className="flex items-start gap-2 rounded-[6px] border border-[#B77A42]/35 bg-[#F8EBDD] px-3 py-2 text-[11px] text-[#965F2F]">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>Use an App Password if your email provider has 2-Step Verification enabled.</span>
           </div>
-        ) : (
-          <form onSubmit={handleSync} className="space-y-3">
-            <div className="flex items-start gap-2 rounded-[6px] border border-[#B77A42]/35 bg-[#F8EBDD] px-3 py-2 text-[11px] text-[#965F2F]">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>Use an App Password if your email provider has 2-Step Verification enabled.</span>
-            </div>
 
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Email address"
+            className="w-full rounded-lg border border-[#EAE5DD] bg-[#FAF9F6] px-3 py-2 text-xs"
+          />
+
+          <div className="relative">
             <input
-              type="email"
+              type={showPassword ? 'text' : 'password'}
               required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Email address"
-              className="w-full rounded-lg border border-[#EAE5DD] bg-[#FAF9F6] px-3 py-2 text-xs"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Password or App Password"
+              className="w-full rounded-lg border border-[#EAE5DD] bg-[#FAF9F6] py-2 pr-9 pl-3 text-xs"
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[#7B694E] hover:text-[#280B0F]"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
 
-            <div className="relative">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Password"
-                className="w-full rounded-lg border border-[#EAE5DD] bg-[#FAF9F6] py-2 pr-9 pl-3 text-xs"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[#7B694E] hover:text-[#280B0F]"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
+          <div className="flex items-center justify-between text-xs text-[#61564D]">
+            <span>Latest emails to fetch:</span>
+            <select
+              value={limit}
+              onChange={(e) => setLimit(Number(e.target.value))}
+              className="rounded border border-[#EAE5DD] bg-white px-2 py-1 font-semibold text-[#280B0F]"
+            >
+              <option value={5}>5 emails</option>
+              <option value={8}>8 emails</option>
+              <option value={12}>12 emails</option>
+              <option value={25}>25 emails</option>
+            </select>
+          </div>
 
-            <div className="flex items-center justify-between text-xs text-[#61564D]">
-              <span>Latest emails to fetch:</span>
-              <select
-                value={limit}
-                onChange={(e) => setLimit(Number(e.target.value))}
-                className="rounded border border-[#EAE5DD] bg-white px-2 py-1 font-semibold text-[#280B0F]"
-              >
-                <option value={5}>5 emails</option>
-                <option value={8}>8 emails</option>
-                <option value={12}>12 emails</option>
-                <option value={25}>25 emails</option>
-              </select>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={handleTest}
-                disabled={testing || syncing}
-                className="rounded-[6px] border border-[#EAE5DD] bg-[#F2EDE6] px-3 py-2 text-xs font-semibold text-[#3B1319]"
-              >
-                {testing ? 'Testing...' : 'Test Login'}
-              </button>
-              <button
-                type="submit"
-                disabled={syncing || testing}
-                className="rounded-[6px] bg-[#3B1319] px-4 py-2 text-xs font-semibold text-white hover:bg-[#52262B] disabled:opacity-50"
-              >
-                {syncing ? 'Syncing...' : 'Sync Real Inbox'}
-              </button>
-            </div>
-          </form>
-        )}
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={handleTest}
+              disabled={testing || syncing}
+              className="rounded-[6px] border border-[#EAE5DD] bg-[#F2EDE6] px-3 py-2 text-xs font-semibold text-[#3B1319]"
+            >
+              {testing ? 'Testing...' : 'Test Login'}
+            </button>
+            <button
+              type="submit"
+              disabled={syncing || testing}
+              className="rounded-[6px] bg-[#3B1319] px-4 py-2 text-xs font-semibold text-white hover:bg-[#52262B] disabled:opacity-50"
+            >
+              {syncing ? 'Syncing...' : 'Sync Real Inbox'}
+            </button>
+          </div>
+        </form>
       </div>
     </ModalShell>
   )

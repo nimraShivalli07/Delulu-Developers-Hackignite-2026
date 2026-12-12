@@ -49,7 +49,6 @@ export default function App() {
 
   const [user, setUser] = useState(null)
   const [authChecking, setAuthChecking] = useState(true)
-  const [oauthError, setOauthError] = useState('')
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('correspond_dark') === 'true')
   const [fontSize, setFontSize] = useState(() => localStorage.getItem('correspond_font_size') || 'md')
 
@@ -134,22 +133,10 @@ export default function App() {
     }
   }, [])
 
-  // Authenticate from HttpOnly cookie on initial load & inspect OAuth redirect params
+  // Authenticate from HttpOnly cookie on initial load
   useEffect(() => {
     // Scrub any legacy tokens from localStorage
     localStorage.removeItem('correspond_user')
-
-    const params = new URLSearchParams(window.location.search)
-    const errParam = params.get('oauth_error')
-    const oauthState = params.get('oauth')
-    const syncedCount = params.get('synced')
-    if (errParam) {
-      setOauthError(errParam)
-      window.history.replaceState({}, '', window.location.pathname)
-    } else if (oauthState === 'connected') {
-      showToast(`Google OAuth connected & synced ${syncedCount || 0} Gmail message(s)!`)
-      window.history.replaceState({}, '', window.location.pathname)
-    }
 
     fetchCurrentUser()
       .then((u) => {
@@ -163,7 +150,7 @@ export default function App() {
       .finally(() => {
         setAuthChecking(false)
       })
-  }, [refreshBoard, showToast])
+  }, [refreshBoard])
 
   useEffect(() => {
     if (!user) return
@@ -483,9 +470,7 @@ export default function App() {
   if (!user) {
     return (
       <LoginScreen
-        initialError={oauthError}
         onLogin={async (u, loginToast) => {
-          setOauthError('')
           setUser(u)
           await refreshBoard()
           if (loginToast) showToast(loginToast)
