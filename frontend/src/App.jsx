@@ -43,7 +43,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [selectedUrgency, setSelectedUrgency] = useState('All')
-  const [sortBy, setSortBy] = useState('priority')
+  const [sortBy, setSortBy] = useState('least_time')
   const [viewMode, setViewMode] = useState('kanban')
 
   // Selected ticket ID for drawer
