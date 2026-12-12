@@ -28,7 +28,7 @@ export default function FilterBar({
     duplicatesOnly
 
   return (
-    <div className="px-4 pt-4 sm:px-6">
+    <div className="shrink-0 px-4 pt-4 sm:px-6">
       <div className="space-y-3 rounded-[9px] border border-[#C6B39A]/60 bg-white p-3.5">
         {/* Row 1: Search + Visible Sort & Urgency Controls */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

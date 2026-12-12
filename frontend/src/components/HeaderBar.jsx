@@ -86,7 +86,7 @@ export default function HeaderBar({
   ]
 
   return (
-    <header className="border-b border-[#EAE5DD] bg-[#FAF9F6]">
+    <header className="shrink-0 border-b border-[#EAE5DD] bg-[#FAF9F6]">
       <div className="px-4 py-4 sm:px-6">
         <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex items-start gap-3">

@@ -340,7 +340,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[#F8F6F1] text-[#280B0F]">
+    <div className="flex h-screen overflow-hidden bg-[#F8F6F1] text-[#280B0F]">
       <Sidebar
         activeSection={activeSection}
         onSelectSection={setActiveSection}
@@ -359,7 +359,7 @@ export default function App() {
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col pb-10">
+      <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
         <HeaderBar
           activeSection={activeSection}
           stats={stats}
@@ -373,7 +373,7 @@ export default function App() {
         />
 
         {(stats?.overdue ?? 0) > 0 && (
-          <div className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#8D3A3C]/30 bg-[#F6E5E3] px-4 py-2 text-xs text-[#8D3A3C] sm:mx-6">
+          <div className="mx-4 mt-3 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#8D3A3C]/30 bg-[#F6E5E3] px-4 py-2 text-xs text-[#8D3A3C] sm:mx-6">
             <div className="flex items-center gap-2 font-semibold">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               <span>
@@ -425,19 +425,21 @@ export default function App() {
         )}
 
         {loading ? (
-          <div className="px-6 py-12 text-center text-sm text-[#61564D]">
+          <div className="flex-1 overflow-y-auto px-6 py-12 text-center text-sm text-[#61564D]">
             Connecting to triage backend...
           </div>
         ) : activeSection === 'dashboard' ? (
-          <DashboardView
-            tickets={tickets}
-            stats={stats}
-            elapsedSeconds={elapsedSeconds}
-            onSelectTicket={(ticket) => setSelectedTicketId(ticket.id)}
-            onNavigateSection={setActiveSection}
-          />
+          <div className="flex-1 min-h-0 overflow-y-auto">
+            <DashboardView
+              tickets={tickets}
+              stats={stats}
+              elapsedSeconds={elapsedSeconds}
+              onSelectTicket={(ticket) => setSelectedTicketId(ticket.id)}
+              onNavigateSection={setActiveSection}
+            />
+          </div>
         ) : activeSection === 'bin' ? (
-          <div className="space-y-3 px-4 py-4 sm:px-6">
+          <div className="flex-1 min-h-0 space-y-3 overflow-y-auto px-4 py-4 sm:px-6">
             {binTickets.length === 0 ? (
               <div className="rounded-[10px] border border-dashed border-[#C6B39A] bg-white p-10 text-center text-xs text-[#61564D]">
                 Bin is empty. Deleted tickets appear here and can be restored anytime.
@@ -464,15 +466,17 @@ export default function App() {
             )}
           </div>
         ) : activeSection !== 'board' ? (
-          <QueueDeskView
-            section={activeSection}
-            tickets={filteredTickets}
-            elapsedSeconds={elapsedSeconds}
-            maskPii={maskPii}
-            onSelectTicket={(ticket) => setSelectedTicketId(ticket.id)}
-            onAdvanceStatus={handleAdvanceStatus}
-            updatingId={updatingId}
-          />
+          <div className="flex-1 min-h-0 overflow-y-auto">
+            <QueueDeskView
+              section={activeSection}
+              tickets={filteredTickets}
+              elapsedSeconds={elapsedSeconds}
+              maskPii={maskPii}
+              onSelectTicket={(ticket) => setSelectedTicketId(ticket.id)}
+              onAdvanceStatus={handleAdvanceStatus}
+              updatingId={updatingId}
+            />
+          </div>
         ) : viewMode === 'kanban' ? (
           <KanbanBoard
             tickets={filteredTickets}
@@ -483,14 +487,16 @@ export default function App() {
             updatingId={updatingId}
           />
         ) : (
-          <CompactListView
-            tickets={filteredTickets}
-            elapsedSeconds={elapsedSeconds}
-            maskPii={maskPii}
-            onSelectTicket={(ticket) => setSelectedTicketId(ticket.id)}
-            onAdvanceStatus={handleAdvanceStatus}
-            updatingId={updatingId}
-          />
+          <div className="flex-1 min-h-0 overflow-y-auto">
+            <CompactListView
+              tickets={filteredTickets}
+              elapsedSeconds={elapsedSeconds}
+              maskPii={maskPii}
+              onSelectTicket={(ticket) => setSelectedTicketId(ticket.id)}
+              onAdvanceStatus={handleAdvanceStatus}
+              updatingId={updatingId}
+            />
+          </div>
         )}
       </div>
 

@@ -133,7 +133,7 @@ export default function LoginScreen({ onLogin }) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F8F6F1] px-4 py-8 text-[#280B0F]">
+    <div className="flex h-screen items-center justify-center overflow-y-auto bg-[#F8F6F1] px-4 py-8 text-[#280B0F]">
       <div className="w-full max-w-xl rounded-[12px] border border-[#EAE5DD] bg-white p-7 shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">

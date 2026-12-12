@@ -17,8 +17,8 @@ export default function KanbanBoard({
   updatingId,
 }) {
   return (
-    <div className="px-4 py-4 sm:px-6">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <div className="flex-1 min-h-0 overflow-hidden px-4 py-4 sm:px-6">
+      <div className="grid h-full min-h-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         {KANBAN_COLUMNS.map((column) => {
           const columnTickets = tickets.filter((t) => t.status === column)
           return (
@@ -37,9 +37,9 @@ export default function KanbanBoard({
                   onAdvanceStatus(draggedId, column)
                 }
               }}
-              className="flex min-h-[520px] flex-col rounded-[10px] border border-[#EAE5DD] bg-[#F2EDE6]/80 p-3 transition"
+              className="flex h-full min-h-0 flex-col rounded-[10px] border border-[#EAE5DD] bg-[#F2EDE6]/80 p-3 transition"
             >
-              <div className="mb-3 flex items-center justify-between px-1">
+              <div className="mb-3 flex shrink-0 items-center justify-between px-1">
                 <div className="flex items-center gap-2">
                   <span
                     className={`h-2.5 w-2.5 rounded-full ${
@@ -55,7 +55,7 @@ export default function KanbanBoard({
                 </span>
               </div>
 
-              <div className="flex flex-1 flex-col gap-3 overflow-y-auto pr-0.5">
+              <div className="flex flex-1 min-h-0 flex-col gap-3 overflow-y-auto pr-0.5">
                 {columnTickets.length === 0 ? (
                   <div className="flex flex-1 items-center justify-center rounded-[8px] border border-dashed border-[#C6B39A] bg-[#FAF9F6] p-6 text-center text-xs font-medium text-[#61564D]">
                     No tickets in {column}

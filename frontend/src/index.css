@@ -25,6 +25,13 @@
   --sla-ok-bg: #eaf0e7;
 }
 
+html,
+body,
+#root {
+  height: 100vh;
+  overflow: hidden;
+}
+
 body {
   font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background-color: var(--cream);
