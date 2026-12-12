@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from database import Message, Ticket
 from schemas import EmailIngestRequest, MessageOut, TicketOut
+from security import sanitize_email_text
 from sla_config import (
     bump_urgency,
     compute_remaining_sla_seconds,
@@ -86,13 +87,19 @@ def _is_duplicate_body(incoming_body: str, sender_email: str, ticket: Ticket) ->
 
 def _find_duplicate_ticket_before_triage(
     db: Session,
+    user_id: int,
     sender_email: str,
     incoming_body: str,
 ) -> Optional[Ticket]:
-    """Quickly check open tickets from same sender for exact/near-exact duplicate body."""
+    """Quickly check open tickets for this user from same sender for exact/near-exact duplicate body."""
     open_tickets = (
         db.query(Ticket)
-        .filter(Ticket.status != "Resolved", Ticket.sender_email == sender_email)
+        .filter(
+            Ticket.user_id == user_id,
+            Ticket.is_deleted == False,  # noqa: E712
+            Ticket.status != "Resolved",
+            Ticket.sender_email == sender_email,
+        )
         .all()
     )
     for ticket in open_tickets:
@@ -103,6 +110,7 @@ def _find_duplicate_ticket_before_triage(
 
 def _find_matching_open_ticket(
     db: Session,
+    user_id: int,
     sender_email: str,
     subject: str,
     body: str,
@@ -110,12 +118,20 @@ def _find_matching_open_ticket(
     summary: str,
 ) -> Optional[Ticket]:
     """
-    Match an inbound email against existing open tickets by:
+    Match an inbound email against this user's existing open tickets by:
     1. Matching order_or_account_id
     2. Matching sender_email + normalized subject
     3. Matching sender_email + high text similarity in issue summary
     """
-    open_tickets: List[Ticket] = db.query(Ticket).filter(Ticket.status != "Resolved").all()
+    open_tickets: List[Ticket] = (
+        db.query(Ticket)
+        .filter(
+            Ticket.user_id == user_id,
+            Ticket.is_deleted == False,  # noqa: E712
+            Ticket.status != "Resolved",
+        )
+        .all()
+    )
 
     # 1. Match by order_or_account_id
     if order_or_account_id:
@@ -188,19 +204,21 @@ def serialize_ticket(ticket: Ticket, now: Optional[datetime] = None) -> TicketOu
 def process_inbound_email(
     db: Session,
     payload: EmailIngestRequest,
+    user_id: int = 1,
 ) -> Tuple[Ticket, str, str]:
     """
-    Run context-aware threading, duplicate prevention, and hybrid AI triage on an inbound email.
+    Run context-aware threading, duplicate prevention, and hybrid AI triage on an inbound email
+    strictly scoped to `user_id`.
     Returns (ticket_orm, action, triage_mode).
     """
     sender_email = payload.sender_email.strip().lower()
-    sender_name = payload.sender_name.strip()
-    subject = payload.subject.strip()
-    body = payload.body.strip()
+    sender_name = sanitize_email_text(payload.sender_name.strip())
+    subject = sanitize_email_text(payload.subject.strip()) or payload.subject.strip()
+    body = sanitize_email_text(payload.body.strip()) or payload.body.strip()
     received_at = payload.received_at.strip() if payload.received_at else utc_now_iso()
 
     # Stage 1: Exact/near-exact duplicate body check from same sender
-    dup_ticket = _find_duplicate_ticket_before_triage(db, sender_email, body)
+    dup_ticket = _find_duplicate_ticket_before_triage(db, user_id, sender_email, body)
     if dup_ticket is not None:
         dup_msg = Message(
             ticket_id=dup_ticket.id,
@@ -227,6 +245,7 @@ def process_inbound_email(
     # Stage 3: Match against existing open tickets for follow-up threading
     existing_ticket = _find_matching_open_ticket(
         db=db,
+        user_id=user_id,
         sender_email=sender_email,
         subject=subject,
         body=body,
@@ -327,6 +346,7 @@ def process_inbound_email(
     initial_status = payload.initial_status or ("New" if triage.category == "Spam" else "Draft Ready")
 
     ticket = Ticket(
+        user_id=user_id,
         thread_key=thread_key,
         sender_email=sender_email,
         sender_name=sender_name,

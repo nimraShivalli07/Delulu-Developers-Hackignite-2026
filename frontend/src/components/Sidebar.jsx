@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   BarChart3,
   Eye,
@@ -10,6 +11,7 @@ import {
   Moon,
   Receipt,
   ShieldAlert,
+  ShieldOff,
   Sun,
   Trash2,
   X,
@@ -37,9 +39,11 @@ export default function Sidebar({
   onToggleDarkMode,
   userEmail,
   onLogout,
+  onDisconnectPurge,
   mobileOpen,
   onCloseMobile,
 }) {
+  const [confirmPurge, setConfirmPurge] = useState(false)
   const content = (
     <div className="flex h-full w-[240px] flex-col bg-[#3B1319] text-[#F8F1E9]">
       {/* Brand Wordmark */}
@@ -146,6 +150,40 @@ export default function Sidebar({
           <span className="truncate">{userEmail || 'admin@correspond.io'}</span>
           <LogOut className="h-3.5 w-3.5 shrink-0 text-[#C6B39A]" />
         </button>
+
+        {confirmPurge ? (
+          <div className="space-y-1.5 rounded-[7px] border border-red-400/40 bg-red-950/50 p-2 text-[11px]">
+            <p className="font-semibold text-red-100">Revoke tokens &amp; delete all tickets?</p>
+            <div className="flex gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmPurge(false)
+                  onDisconnectPurge()
+                }}
+                className="flex-1 rounded bg-[#8D3A3C] py-1 font-bold text-white hover:opacity-90"
+              >
+                Confirm Purge
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmPurge(false)}
+                className="rounded border border-white/20 px-2 py-1 text-[#E5D8CC]"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirmPurge(true)}
+            className="flex w-full items-center justify-center gap-1.5 rounded-[7px] border border-red-300/25 bg-red-950/30 px-2.5 py-1.5 text-[11px] font-semibold text-red-200 transition hover:bg-red-900/40"
+          >
+            <ShieldOff className="h-3.5 w-3.5" />
+            <span>Disconnect &amp; Delete Data</span>
+          </button>
+        )}
       </div>
     </div>
   )

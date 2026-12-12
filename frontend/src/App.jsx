@@ -2,12 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertCircle, CheckCircle2 } from 'lucide-react'
 import {
   checkHealth,
+  disconnectAndPurge,
   fetchBinTickets,
+  fetchCurrentUser,
   fetchSlaConfig,
   fetchStats,
   fetchTickets,
   ingestEmail,
   loadSampleInbox,
+  logoutSession,
   moveTicketToBin,
   patchTicket,
   restoreTicketFromBin,
@@ -41,14 +44,9 @@ export default function App() {
   const [loadingSample, setLoadingSample] = useState(false)
   const [updatingId, setUpdatingId] = useState(null)
 
-  const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem('correspond_user')
-      return saved ? JSON.parse(saved) : null
-    } catch {
-      return null
-    }
-  })
+  const [user, setUser] = useState(null)
+  const [authChecking, setAuthChecking] = useState(true)
+  const [oauthError, setOauthError] = useState('')
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('correspond_dark') === 'true')
 
   useEffect(() => {
@@ -115,15 +113,50 @@ export default function App() {
       setFetchedAtMs(now)
       setNowMs(now)
     } catch (err) {
-      setConnected(false)
+      if (err.status === 401) {
+        setUser(null)
+      } else {
+        setConnected(false)
+      }
       console.error('Backend sync failed:', err)
     } finally {
       setLoading(false)
     }
   }, [])
 
+  // Authenticate from HttpOnly cookie on initial load & inspect OAuth redirect params
   useEffect(() => {
-    refreshBoard()
+    // Scrub any legacy tokens from localStorage
+    localStorage.removeItem('correspond_user')
+
+    const params = new URLSearchParams(window.location.search)
+    const errParam = params.get('oauth_error')
+    const oauthState = params.get('oauth')
+    const syncedCount = params.get('synced')
+    if (errParam) {
+      setOauthError(errParam)
+      window.history.replaceState({}, '', window.location.pathname)
+    } else if (oauthState === 'connected') {
+      showToast(`Google OAuth connected & synced ${syncedCount || 0} Gmail message(s)!`)
+      window.history.replaceState({}, '', window.location.pathname)
+    }
+
+    fetchCurrentUser()
+      .then((u) => {
+        setUser(u)
+        setConnected(true)
+        return refreshBoard()
+      })
+      .catch(() => {
+        setUser(null)
+      })
+      .finally(() => {
+        setAuthChecking(false)
+      })
+  }, [refreshBoard, showToast])
+
+  useEffect(() => {
+    if (!user) return
     const pollTimer = setInterval(async () => {
       try {
         await checkHealth()
@@ -133,7 +166,7 @@ export default function App() {
       }
     }, 15000)
     return () => clearInterval(pollTimer)
-  }, [refreshBoard])
+  }, [user])
 
   useEffect(() => {
     const tick = setInterval(() => {
@@ -390,11 +423,35 @@ export default function App() {
     }
   }
 
+  const handleDisconnectPurge = async () => {
+    try {
+      const res = await disconnectAndPurge()
+      setUser(null)
+      setTickets([])
+      setBinTickets([])
+      setStats(null)
+      showToast(
+        `Disconnected & purged ${res.purged_tickets} ticket(s) and revoked ${res.revoked_tokens} token(s).`
+      )
+    } catch (err) {
+      showToast(err.message || 'Failed to purge data', 'error')
+    }
+  }
+
+  if (authChecking) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-[#F8F6F1] text-xs font-semibold text-[#61564D]">
+        Verifying secure session...
+      </div>
+    )
+  }
+
   if (!user) {
     return (
       <LoginScreen
+        initialError={oauthError}
         onLogin={async (u, loginToast) => {
-          localStorage.setItem('correspond_user', JSON.stringify(u))
+          setOauthError('')
           setUser(u)
           await refreshBoard()
           if (loginToast) showToast(loginToast)
@@ -415,10 +472,17 @@ export default function App() {
         darkMode={darkMode}
         onToggleDarkMode={() => setDarkMode((prev) => !prev)}
         userEmail={user.email}
-        onLogout={() => {
-          localStorage.removeItem('correspond_user')
+        onLogout={async () => {
+          try {
+            await logoutSession()
+          } catch {
+            // ignore
+          }
           setUser(null)
+          setTickets([])
+          setBinTickets([])
         }}
+        onDisconnectPurge={handleDisconnectPurge}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
@@ -561,6 +625,7 @@ export default function App() {
         open={connectOpen}
         onClose={() => setConnectOpen(false)}
         defaultEmail={user.email}
+        connectedAccounts={user.connected_accounts || []}
         onSynced={async (res, syncedEmail) => {
           await refreshBoard()
           showToast(

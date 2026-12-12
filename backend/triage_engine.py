@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 
 from schemas import CategoryType, SentimentType, TriageResult, UrgencyType
+from security import scrub_pii_for_llm
 
 logger = logging.getLogger(__name__)
 
@@ -440,6 +441,8 @@ def triage_email(
         from google.genai import types
 
         client = genai.Client(api_key=api_key)
+        safe_subject = scrub_pii_for_llm(subject)
+        safe_body = scrub_pii_for_llm(body)
         prompt = (
             "You are an enterprise customer support triage AI.\n"
             "Analyze the inbound email below and return strictly structured JSON.\n\n"
@@ -450,10 +453,9 @@ def triage_email(
             "that the team is investigating or verifying records.\n"
             "- For Spam, set draft_reply to an empty string \"\".\n"
             "- Keep reasoning concise (short tag/explanation under 140 chars).\n\n"
-            f"Sender Name: {sender_name or 'Unknown'}\n"
-            f"Sender Email: {sender_email}\n"
-            f"Subject: {subject}\n"
-            f"Body:\n{body}"
+            f"Sender Name: {sender_name or 'Customer'}\n"
+            f"Subject: {safe_subject}\n"
+            f"Body:\n{safe_body}"
         )
 
         response = client.models.generate_content(
@@ -517,7 +519,7 @@ def regenerate_thread_reply(
 
             client = genai.Client(api_key=api_key)
             transcript = "\n\n".join(
-                f"[{idx + 1}] ({m['received_at']}) From: {m['sender_email']} | Subject: {m['subject']}\n{m['body']}"
+                f"[{idx + 1}] ({m['received_at']}) Subject: {scrub_pii_for_llm(m['subject'])}\n{scrub_pii_for_llm(m['body'])}"
                 for idx, m in enumerate(messages)
             )
             prompt = (

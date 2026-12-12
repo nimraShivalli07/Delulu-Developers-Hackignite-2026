@@ -1,7 +1,13 @@
-const API_BASE = 'http://localhost:8000'
+export const API_BASE = 'http://localhost:8000'
+
+export const GOOGLE_OAUTH_LOGIN_URL = `${API_BASE}/api/auth/google/login`
+export const GOOGLE_OAUTH_CONNECT_URL = `${API_BASE}/api/auth/google/connect`
 
 async function request(path, options = {}) {
-  const res = await fetch(`${API_BASE}${path}`, options)
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    credentials: 'include',
+  })
   if (!res.ok) {
     let detail = `Request failed (${res.status})`
     try {
@@ -12,13 +18,39 @@ async function request(path, options = {}) {
     } catch {
       // ignore non-JSON error body
     }
-    throw new Error(detail)
+    const err = new Error(detail)
+    err.status = res.status
+    throw err
   }
   return res.json()
 }
 
 export function checkHealth() {
   return request('/health')
+}
+
+export function fetchGoogleOAuthStatus() {
+  return request('/api/auth/google/status')
+}
+
+export function fetchCurrentUser() {
+  return request('/api/auth/me')
+}
+
+export function demoLogin(payload) {
+  return request('/api/auth/demo-login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function logoutSession() {
+  return request('/api/auth/logout', { method: 'POST' })
+}
+
+export function disconnectAndPurge() {
+  return request('/api/auth/disconnect-purge', { method: 'POST' })
 }
 
 export function fetchTickets() {
@@ -79,6 +111,12 @@ export function updateSlaConfig(payload) {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
+  })
+}
+
+export function syncGmailOAuth(maxResults = 25) {
+  return request(`/api/mailbox/sync-gmail?max_results=${maxResults}`, {
+    method: 'POST',
   })
 }
 

@@ -7,6 +7,7 @@ from email.utils import parseaddr, parsedate_to_datetime
 from typing import List, Optional, Tuple
 
 from schemas import EmailIngestRequest
+from security import sanitize_email_text
 
 PROVIDER_SERVERS = {
     "gmail": ("imap.gmail.com", 993),
@@ -91,9 +92,9 @@ def _extract_body(msg: email.message.Message) -> str:
                 plain_parts.append(text)
 
     if plain_parts:
-        return "\n".join(p.strip() for p in plain_parts if p.strip()).strip()
+        return sanitize_email_text("\n".join(p.strip() for p in plain_parts if p.strip()))
     if html_parts:
-        return _strip_html("\n".join(html_parts)).strip()
+        return sanitize_email_text("\n".join(html_parts))
     return "(No readable body content)"
 
 

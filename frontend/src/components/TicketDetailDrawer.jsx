@@ -23,6 +23,7 @@ import {
   formatSlaCountdown,
   formatTimestamp,
   maskEmail,
+  maskPiiText,
   maskRefId,
 } from '../utils'
 
@@ -276,7 +277,7 @@ export default function TicketDetailDrawer({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 font-semibold text-slate-800">
                         <Mail className="h-3.5 w-3.5 text-slate-400" />
-                        <span>{msg.sender_email}</span>
+                        <span>{maskEmail(msg.sender_email, maskPii)}</span>
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -301,9 +302,11 @@ export default function TicketDetailDrawer({
                       </div>
                     </div>
 
-                    <p className="mt-1.5 font-semibold text-slate-700">{msg.subject}</p>
+                    <p className="mt-1.5 font-semibold text-slate-700">
+                      {maskPiiText(msg.subject, maskPii)}
+                    </p>
                     <p className="mt-1.5 whitespace-pre-wrap leading-relaxed text-slate-600">
-                      {msg.body}
+                      {maskPiiText(msg.body, maskPii)}
                     </p>
                   </div>
                 )

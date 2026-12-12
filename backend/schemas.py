@@ -151,3 +151,10 @@ class MailboxSyncRequest(BaseModel):
     imap_host: Optional[str] = None
     imap_port: int = Field(default=993, ge=1, le=65535)
     limit: int = Field(default=8, ge=1, le=25)
+
+
+class DemoLoginRequest(BaseModel):
+    """Payload for quick demo workspace sign-in (issued as HttpOnly cookie)."""
+
+    email: str = Field(default="admin@correspond.io", min_length=3)
+    name: Optional[str] = None

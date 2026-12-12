@@ -4,16 +4,27 @@ import json
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
+from urllib.parse import urlencode
 
-from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
-from database import Message, Ticket, get_db, init_db
+from database import ConnectedAccount, Message, Ticket, User, get_db, init_db
 from imap_service import fetch_inbox_emails, test_imap_login
+from oauth_service import (
+    complete_google_oauth_callback,
+    create_google_auth_url,
+    fetch_gmail_api_messages,
+    get_google_oauth_config,
+    is_google_oauth_configured,
+    revoke_and_purge_user_data,
+)
 from sample_data import build_sample_emails
 from schemas import (
     BulkUploadResponse,
+    DemoLoginRequest,
     EmailIngestRequest,
     IngestResponse,
     MailboxSyncRequest,
@@ -21,6 +32,13 @@ from schemas import (
     StatsResponse,
     TicketOut,
     TicketPatchRequest,
+)
+from security import (
+    clear_session_cookie,
+    get_current_user,
+    set_session_cookie,
+    try_get_user_from_cookie,
+    write_audit_log,
 )
 from sla_config import (
     URGENCY_RANK,
@@ -41,7 +59,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="Smart Email Triage & Action Board API",
-    version="1.0.0",
+    version="2.0.0",
     lifespan=lifespan,
 )
 
@@ -63,9 +81,193 @@ def health_check():
     return {"status": "ok"}
 
 
+# ---------------------------------------------------------------------------
+# Authentication & Google OAuth 2.0 (PKCE + HttpOnly Session Cookies)
+# ---------------------------------------------------------------------------
+
+def _serialize_user_session(db: Session, user: User) -> dict:
+    accounts = (
+        db.query(ConnectedAccount)
+        .filter(ConnectedAccount.user_id == user.id)
+        .all()
+    )
+    return {
+        "id": user.id,
+        "email": user.email,
+        "name": user.name,
+        "auth_provider": user.auth_provider,
+        "connected_accounts": [
+            {
+                "id": a.id,
+                "provider": a.provider,
+                "email_address": a.email_address,
+                "scopes": a.scopes.split() if a.scopes else [],
+                "updated_at": a.updated_at,
+            }
+            for a in accounts
+        ],
+    }
+
+
+@app.get("/api/auth/google/status")
+def google_oauth_status():
+    """Report whether Google OAuth client credentials are configured in .env."""
+    cfg = get_google_oauth_config()
+    return {
+        "configured": is_google_oauth_configured(),
+        "redirect_uri": cfg["redirect_uri"],
+        "frontend_url": cfg["frontend_url"],
+    }
+
+
+@app.get("/api/auth/google/login")
+def google_oauth_login(db: Session = Depends(get_db)):
+    """Start Google OAuth 2.0 + PKCE login flow."""
+    try:
+        url = create_google_auth_url(db, intent="login")
+        return RedirectResponse(url=url)
+    except ValueError as exc:
+        cfg = get_google_oauth_config()
+        params = urlencode({"oauth_error": str(exc)})
+        return RedirectResponse(url=f"{cfg['frontend_url']}/?{params}")
+
+
+@app.get("/api/auth/google/connect")
+def google_oauth_connect(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Start Google OAuth 2.0 + PKCE flow to connect Gmail for an already-authenticated user."""
+    try:
+        url = create_google_auth_url(db, intent="connect_gmail", user_id=current_user.id)
+        return RedirectResponse(url=url)
+    except ValueError as exc:
+        cfg = get_google_oauth_config()
+        params = urlencode({"oauth_error": str(exc)})
+        return RedirectResponse(url=f"{cfg['frontend_url']}/?{params}")
+
+
+@app.get("/api/auth/google/callback")
+def google_oauth_callback(
+    code: Optional[str] = Query(default=None),
+    state: Optional[str] = Query(default=None),
+    error: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+):
+    """Handle Google OAuth callback, verify CSRF state, encrypt tokens, sync Gmail, set HttpOnly cookie."""
+    cfg = get_google_oauth_config()
+    if error:
+        return RedirectResponse(url=f"{cfg['frontend_url']}/?{urlencode({'oauth_error': error})}")
+    if not code or not state:
+        return RedirectResponse(
+            url=f"{cfg['frontend_url']}/?{urlencode({'oauth_error': 'Missing OAuth code or state'})}"
+        )
+
+    try:
+        user, _intent = complete_google_oauth_callback(db, code=code, state=state)
+        synced_count = 0
+        try:
+            gmail_emails = fetch_gmail_api_messages(db, user, max_results=25)
+            batch = _process_email_batch(db, gmail_emails, user_id=user.id)
+            synced_count = batch.processed
+        except Exception:
+            synced_count = 0
+
+        redirect_url = f"{cfg['frontend_url']}/?{urlencode({'oauth': 'connected', 'synced': synced_count})}"
+        resp = RedirectResponse(url=redirect_url)
+        set_session_cookie(resp, user)
+        return resp
+    except ValueError as exc:
+        return RedirectResponse(url=f"{cfg['frontend_url']}/?{urlencode({'oauth_error': str(exc)})}")
+
+
+@app.post("/api/auth/demo-login")
+def demo_login(
+    payload: DemoLoginRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    """Authenticate a demo/quick-access user and issue an HttpOnly session cookie."""
+    email_norm = payload.email.strip().lower()
+    user = db.query(User).filter(User.email == email_norm).first()
+    if user is None:
+        user = User(
+            email=email_norm,
+            name=(payload.name or email_norm.split("@")[0]).strip(),
+            auth_provider="demo",
+            created_at=datetime.now(timezone.utc).isoformat(),
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+    set_session_cookie(response, user)
+    write_audit_log(db, user.id, "demo_login", f"Signed in as {user.email}")
+    return _serialize_user_session(db, user)
+
+
+@app.get("/api/auth/me")
+def get_me(request: Request, db: Session = Depends(get_db)):
+    """Return current authenticated user from HttpOnly session cookie."""
+    user = try_get_user_from_cookie(request, db)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return _serialize_user_session(db, user)
+
+
+@app.post("/api/auth/logout")
+def logout(
+    response: Response,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Clear HttpOnly session cookie."""
+    user = try_get_user_from_cookie(request, db)
+    if user is not None:
+        write_audit_log(db, user.id, "logout", "User signed out")
+    clear_session_cookie(response)
+    return {"status": "logged_out"}
+
+
+@app.post("/api/auth/disconnect-purge")
+def disconnect_and_purge(
+    response: Response,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Revoke Google OAuth tokens, delete encrypted tokens, purge user tickets, and sign out."""
+    result = revoke_and_purge_user_data(db, current_user)
+    clear_session_cookie(response)
+    return {"status": "purged", **result}
+
+
+# ---------------------------------------------------------------------------
+# Email Sync & Ingestion (Scoped by current_user.id)
+# ---------------------------------------------------------------------------
+
+@app.post("/api/mailbox/sync-gmail", response_model=BulkUploadResponse)
+def sync_gmail_oauth(
+    max_results: int = Query(default=25, ge=1, le=25),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Fetch latest inbox messages via Gmail API using encrypted OAuth tokens."""
+    try:
+        emails = fetch_gmail_api_messages(db, current_user, max_results=max_results)
+    except ValueError as exc:
+        msg = str(exc)
+        status_code = 401 if "revoked" in msg.lower() or "expired" in msg.lower() else 400
+        raise HTTPException(status_code=status_code, detail=msg) from exc
+
+    return _process_email_batch(db, emails, user_id=current_user.id)
+
+
 @app.post("/api/mailbox/test")
-def test_mailbox_connection(payload: MailboxSyncRequest):
-    """Verify real email IMAP credentials without persisting the password."""
+def test_mailbox_connection(
+    payload: MailboxSyncRequest,
+    _current_user: User = Depends(get_current_user),
+):
+    """Verify IMAP App-Password credentials without persisting the password."""
     try:
         inbox_count = test_imap_login(
             provider=payload.provider,
@@ -85,8 +287,12 @@ def test_mailbox_connection(payload: MailboxSyncRequest):
 
 
 @app.post("/api/mailbox/sync", response_model=BulkUploadResponse)
-def sync_real_mailbox(payload: MailboxSyncRequest, db: Session = Depends(get_db)):
-    """Fetch latest emails from a real IMAP inbox and triage them into triage.db."""
+def sync_real_mailbox(
+    payload: MailboxSyncRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Fetch latest emails from an IMAP inbox (App-Password fallback) and triage them for current_user."""
     try:
         emails = fetch_inbox_emails(
             provider=payload.provider,
@@ -99,13 +305,18 @@ def sync_real_mailbox(payload: MailboxSyncRequest, db: Session = Depends(get_db)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    return _process_email_batch(db, emails)
+    write_audit_log(db, current_user.id, "imap_sync", f"Synced {len(emails)} IMAP messages from {payload.email}")
+    return _process_email_batch(db, emails, user_id=current_user.id)
 
 
 @app.post("/api/emails/ingest", response_model=IngestResponse)
-def ingest_single_email(payload: EmailIngestRequest, db: Session = Depends(get_db)):
-    """Ingest a single pasted email, run threading/dedup and hybrid AI triage."""
-    ticket, action, triage_mode = process_inbound_email(db, payload)
+def ingest_single_email(
+    payload: EmailIngestRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Ingest a single pasted email, run threading/dedup and hybrid AI triage for current_user."""
+    ticket, action, triage_mode = process_inbound_email(db, payload, user_id=current_user.id)
     return IngestResponse(
         action=action,
         triage_mode=triage_mode,
@@ -146,6 +357,7 @@ def _extract_email_from_mapping(row: Dict[str, object], index: int) -> EmailInge
 def _process_email_batch(
     db: Session,
     emails: List[EmailIngestRequest],
+    user_id: int = 1,
 ) -> BulkUploadResponse:
     created_tickets = 0
     escalated_follow_ups = 0
@@ -153,7 +365,7 @@ def _process_email_batch(
     touched_ticket_ids: List[int] = []
 
     for email in emails:
-        ticket, action, _ = process_inbound_email(db, email)
+        ticket, action, _ = process_inbound_email(db, email, user_id=user_id)
         if action == "created":
             created_tickets += 1
         elif action == "follow_up_escalated":
@@ -167,7 +379,7 @@ def _process_email_batch(
     now = datetime.now(timezone.utc)
     tickets_out: List[TicketOut] = []
     for tid in touched_ticket_ids:
-        t = db.query(Ticket).filter(Ticket.id == tid).first()
+        t = db.query(Ticket).filter(Ticket.id == tid, Ticket.user_id == user_id).first()
         if t is not None:
             tickets_out.append(serialize_ticket(t, now=now))
 
@@ -184,9 +396,10 @@ def _process_email_batch(
 @app.post("/api/emails/upload", response_model=BulkUploadResponse)
 async def upload_emails_file(
     file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Bulk ingest emails from an uploaded JSON or CSV file."""
+    """Bulk ingest emails from an uploaded JSON or CSV file for current_user."""
     raw_bytes = await file.read()
     try:
         text = raw_bytes.decode("utf-8-sig").strip()
@@ -239,25 +452,31 @@ async def upload_emails_file(
     if not emails and errors:
         raise HTTPException(status_code=400, detail="; ".join(errors))
 
-    result = _process_email_batch(db, emails)
+    result = _process_email_batch(db, emails, user_id=current_user.id)
     result.errors = errors
     return result
 
 
 @app.post("/api/emails/load-sample", response_model=BulkUploadResponse)
 def load_sample_emails(
-    reset: bool = Query(default=False, description="Clear existing tickets/messages before loading sample data"),
+    reset: bool = Query(default=False, description="Clear current user's tickets before loading sample data"),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Load 10 realistic mixed emails demonstrating triage, threading, dedup, and SLA risk."""
+    """Load realistic mixed emails for the authenticated user."""
     if reset:
-        db.query(Message).delete()
-        db.query(Ticket).delete()
+        user_tickets = db.query(Ticket).filter(Ticket.user_id == current_user.id).all()
+        for t in user_tickets:
+            db.delete(t)
         db.commit()
 
     sample_emails = build_sample_emails()
-    return _process_email_batch(db, sample_emails)
+    return _process_email_batch(db, sample_emails, user_id=current_user.id)
 
+
+# ---------------------------------------------------------------------------
+# Tickets, Bin, Stats & SLA (Strictly Isolated by current_user.id)
+# ---------------------------------------------------------------------------
 
 @app.get("/api/tickets", response_model=List[TicketOut])
 def list_tickets(
@@ -265,10 +484,14 @@ def list_tickets(
     category: Optional[str] = Query(default=None),
     urgency: Optional[str] = Query(default=None),
     search: Optional[str] = Query(default=None),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Return tickets sorted by urgency and SLA breach risk, including messages and remaining SLA seconds."""
-    query = db.query(Ticket).filter(Ticket.is_deleted == False)  # noqa: E712
+    """Return authenticated user's active tickets sorted by urgency and SLA breach risk."""
+    query = db.query(Ticket).filter(
+        Ticket.user_id == current_user.id,
+        Ticket.is_deleted == False,  # noqa: E712
+    )
     if status:
         query = query.filter(Ticket.status == status)
     if category:
@@ -306,10 +529,15 @@ def list_tickets(
 def update_ticket(
     ticket_id: int,
     payload: TicketPatchRequest,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Update ticket status, urgency, or edited draft_reply."""
-    ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
+    """Update ticket status, urgency, or edited draft_reply (owner-verified)."""
+    ticket = (
+        db.query(Ticket)
+        .filter(Ticket.id == ticket_id, Ticket.user_id == current_user.id)
+        .first()
+    )
     if ticket is None:
         raise HTTPException(status_code=404, detail=f"Ticket {ticket_id} not found")
 
@@ -331,17 +559,32 @@ def update_ticket(
 
 
 @app.get("/api/bin", response_model=List[TicketOut])
-def list_bin_tickets(db: Session = Depends(get_db)):
-    """Return soft-deleted tickets in the Bin."""
-    tickets = db.query(Ticket).filter(Ticket.is_deleted == True).all()  # noqa: E712
+def list_bin_tickets(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return soft-deleted tickets in the Bin for current_user."""
+    tickets = (
+        db.query(Ticket)
+        .filter(Ticket.user_id == current_user.id, Ticket.is_deleted == True)  # noqa: E712
+        .all()
+    )
     now = datetime.now(timezone.utc)
     return [serialize_ticket(t, now=now) for t in tickets]
 
 
 @app.delete("/api/tickets/{ticket_id}")
-def move_ticket_to_bin(ticket_id: int, db: Session = Depends(get_db)):
-    """Soft-delete a ticket by moving it to the Bin."""
-    ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
+def move_ticket_to_bin(
+    ticket_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Soft-delete a ticket by moving it to the Bin (owner-verified)."""
+    ticket = (
+        db.query(Ticket)
+        .filter(Ticket.id == ticket_id, Ticket.user_id == current_user.id)
+        .first()
+    )
     if ticket is None:
         raise HTTPException(status_code=404, detail=f"Ticket {ticket_id} not found")
     ticket.is_deleted = True
@@ -350,9 +593,17 @@ def move_ticket_to_bin(ticket_id: int, db: Session = Depends(get_db)):
 
 
 @app.post("/api/tickets/{ticket_id}/restore", response_model=TicketOut)
-def restore_ticket_from_bin(ticket_id: int, db: Session = Depends(get_db)):
-    """Restore a soft-deleted ticket from the Bin."""
-    ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
+def restore_ticket_from_bin(
+    ticket_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Restore a soft-deleted ticket from the Bin (owner-verified)."""
+    ticket = (
+        db.query(Ticket)
+        .filter(Ticket.id == ticket_id, Ticket.user_id == current_user.id)
+        .first()
+    )
     if ticket is None:
         raise HTTPException(status_code=404, detail=f"Ticket {ticket_id} not found")
     ticket.is_deleted = False
@@ -362,10 +613,22 @@ def restore_ticket_from_bin(ticket_id: int, db: Session = Depends(get_db)):
 
 
 @app.get("/api/stats", response_model=StatsResponse)
-def get_stats(db: Session = Depends(get_db)):
-    """Return aggregate ticket and message counts by status, category, urgency, escalation, and SLA breach."""
-    tickets = db.query(Ticket).filter(Ticket.is_deleted == False).all()  # noqa: E712
-    messages = db.query(Message).all()
+def get_stats(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return aggregate ticket and message counts strictly for current_user."""
+    tickets = (
+        db.query(Ticket)
+        .filter(Ticket.user_id == current_user.id, Ticket.is_deleted == False)  # noqa: E712
+        .all()
+    )
+    user_ticket_ids = [t.id for t in tickets]
+    messages = (
+        db.query(Message).filter(Message.ticket_id.in_(user_ticket_ids)).all()
+        if user_ticket_ids
+        else []
+    )
 
     by_status: Dict[str, int] = {
         "New": 0,
@@ -419,7 +682,7 @@ def get_stats(db: Session = Depends(get_db)):
 
 
 @app.get("/api/sla-config")
-def read_sla_config():
+def read_sla_config(_current_user: User = Depends(get_current_user)):
     """Return current SLA threshold hours per rule."""
     return get_sla_config()
 
@@ -427,16 +690,25 @@ def read_sla_config():
 @app.put("/api/sla-config")
 def write_sla_config(
     payload: SlaConfigPayload,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Update SLA threshold hours and recalculate deadlines for open tickets."""
+    """Update SLA threshold hours and recalculate deadlines for current_user's open tickets."""
     updates = payload.to_rule_dict()
     if not updates:
         raise HTTPException(status_code=400, detail="Provide at least one SLA rule to update")
 
     updated = update_sla_config(updates)
 
-    open_tickets = db.query(Ticket).filter(Ticket.status != "Resolved").all()
+    open_tickets = (
+        db.query(Ticket)
+        .filter(
+            Ticket.user_id == current_user.id,
+            Ticket.is_deleted == False,  # noqa: E712
+            Ticket.status != "Resolved",
+        )
+        .all()
+    )
     for ticket in open_tickets:
         new_hours = resolve_sla_hours(ticket.category, ticket.urgency)
         ticket.sla_hours = new_hours

@@ -1,3 +1,5 @@
+import DOMPurify from 'dompurify'
+
 export const KANBAN_COLUMNS = ['New', 'Draft Ready', 'Ticket Created', 'Resolved']
 
 export const CATEGORIES = [
@@ -117,6 +119,20 @@ export function formatTimestamp(isoString) {
     hour: '2-digit',
     minute: '2-digit',
   })
+}
+
+export function sanitizePlainText(rawText) {
+  if (!rawText) return ''
+  return DOMPurify.sanitize(String(rawText), { ALLOWED_TAGS: [], ALLOWED_ATTR: [] })
+}
+
+export function maskPiiText(rawText, enabled) {
+  const safe = sanitizePlainText(rawText)
+  if (!enabled || !safe) return safe
+  return safe
+    .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, '[email masked]')
+    .replace(/(?<!\w)(?:\+?\d{1,3}[-.\s]?)?(?:\(?\d{3}\)?[-.\s]?){1,2}\d{3,4}[-.\s]?\d{4}(?!\w)/g, '[phone masked]')
+    .replace(/\b(?:ORD|ACC|ACCT|INV|TXN)[-_]?\d{3,10}\b/gi, (m) => `***${m.slice(-4)}`)
 }
 
 export function maskEmail(email, enabled) {

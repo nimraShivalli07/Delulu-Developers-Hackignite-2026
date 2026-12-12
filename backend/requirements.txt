@@ -5,3 +5,7 @@ pydantic
 google-genai
 python-dotenv
 python-multipart
+cryptography
+bleach
+itsdangerous
+requests
