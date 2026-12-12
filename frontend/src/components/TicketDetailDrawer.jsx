@@ -19,11 +19,14 @@ import {
   URGENCY_STYLES,
   formatSlaCountdown,
   formatTimestamp,
+  maskEmail,
+  maskRefId,
 } from '../utils'
 
 export default function TicketDetailDrawer({
   ticket,
   elapsedSeconds,
+  maskPii,
   onClose,
   onPatchTicket,
 }) {
@@ -171,19 +174,23 @@ export default function TicketDetailDrawer({
                   <User className="h-3 w-3" />
                   Sender
                 </span>
-                <p className="mt-1 font-semibold text-slate-900">
-                  {ticket.sender_name || 'Unknown Name'}
+                <p className="mt-1 font-semibold text-[#280B0F]">
+                  {maskPii
+                    ? maskEmail(ticket.sender_email, true)
+                    : ticket.sender_name || 'Unknown Name'}
                 </p>
-                <p className="text-slate-500">{ticket.sender_email}</p>
+                <p className="text-[#61564D]">{maskEmail(ticket.sender_email, maskPii)}</p>
               </div>
 
-              <div className="rounded-lg border border-slate-200 bg-white p-2.5">
-                <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              <div className="rounded-lg border border-[#EAE5DD] bg-white p-2.5">
+                <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-[#766D62]">
                   <Hash className="h-3 w-3" />
                   Account / Order ID
                 </span>
-                <p className="mt-1 font-mono text-sm font-bold text-slate-900">
-                  {ticket.order_or_account_id || 'None detected'}
+                <p className="mt-1 font-mono text-sm font-bold text-[#280B0F]">
+                  {ticket.order_or_account_id
+                    ? maskRefId(ticket.order_or_account_id, maskPii)
+                    : 'None detected'}
                 </p>
                 <p className="text-[11px] text-slate-400">
                   SLA Rule: {ticket.sla_hours}h threshold
@@ -341,7 +348,7 @@ export default function TicketDetailDrawer({
                 type="button"
                 onClick={handleApproveAndResolve}
                 disabled={resolving || savingDraft}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#3B1319] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#52262B] disabled:opacity-50"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 {resolving ? 'Resolving...' : 'Approve & Resolve'}

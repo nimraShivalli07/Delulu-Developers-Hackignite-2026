@@ -110,25 +110,36 @@ def build_sample_emails() -> List[EmailIngestRequest]:
             ),
             received_at=ago(hours=5, minutes=0),
         ),
-        # 9. General Inquiry #2
+        # 9. Recommendations & Product Feedback
         EmailIngestRequest(
             sender_email="liam.oconnor@verdehq.com",
             sender_name="Liam O'Connor",
-            subject="Question about API rate limits on Pro tier",
+            subject="Feature suggestion: Slack SLA alerts & dark mode recommendation",
             body=(
-                "Thanks for the great product! We're planning to integrate your webhooks next week and "
-                "wanted to confirm the exact requests-per-minute rate limit on the Pro tier."
+                "Love the platform! As a product recommendation, we would love to see native Slack "
+                "webhook alerts when a ticket approaches its SLA deadline, plus a dark mode option."
             ),
             received_at=ago(minutes=45),
         ),
-        # 10. Spam
+        # 10. General Inquiry (Password / Account Help)
+        EmailIngestRequest(
+            sender_email="neha.kulkarni@acmehealth.org",
+            sender_name="Neha Kulkarni",
+            subject="How do I change my account password and enable 2FA?",
+            body=(
+                "Hi support, could you guide me on how to reset or change my account password and "
+                "turn on two-factor authentication for my team profile?"
+            ),
+            received_at=ago(hours=1, minutes=30),
+        ),
+        # 11. Spam
         EmailIngestRequest(
             sender_email="promo@fast-seo-boosters.biz",
             sender_name="Fast SEO Boosters",
             subject="CONGRATULATIONS! Claim 50,000 FREE Backlinks & $500 Crypto Bonus!!!",
             body=(
-                "CONGRATULATIONS YOU WON! Limited time offer: click here now for 100% free SEO services, "
-                "50,000 backlinks, and a $500 crypto bonus with guaranteed ROI. Reply to claim your prize or unsubscribe."
+                "CONGRATULATIONS YOU WON! Limited time offer: click here now at http://fast-seo-boosters.biz/claim "
+                "for 100% free SEO services, 50,000 backlinks, and a $500 crypto bonus with guaranteed ROI. Reply or unsubscribe."
             ),
             received_at=ago(hours=6, minutes=0),
         ),

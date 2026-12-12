@@ -16,6 +16,8 @@ import FilterBar from './components/FilterBar'
 import HeaderBar from './components/HeaderBar'
 import KanbanBoard from './components/KanbanBoard'
 import { PasteEmailModal, SlaSettingsModal, UploadFileModal } from './components/Modals'
+import QueueDeskView from './components/QueueDeskView'
+import Sidebar from './components/Sidebar'
 import TicketDetailDrawer from './components/TicketDetailDrawer'
 
 export default function App() {
@@ -31,13 +33,19 @@ export default function App() {
   const [fetchedAtMs, setFetchedAtMs] = useState(() => Date.now())
   const [nowMs, setNowMs] = useState(() => Date.now())
 
+  // Navigation & Security state
+  const [activeSection, setActiveSection] = useState('board')
+  const [maskPii, setMaskPii] = useState(false)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
   // Filters & view state
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [selectedUrgency, setSelectedUrgency] = useState('All')
+  const [sortBy, setSortBy] = useState('priority')
   const [viewMode, setViewMode] = useState('kanban')
 
-  // Selected ticket ID for drawer (derived from live tickets array so updates stay in sync)
+  // Selected ticket ID for drawer
   const [selectedTicketId, setSelectedTicketId] = useState(null)
 
   // Modals
@@ -108,10 +116,28 @@ export default function App() {
     [tickets, selectedTicketId]
   )
 
+  const sectionCounts = useMemo(() => {
+    return {
+      all: tickets.length,
+      urgent: tickets.filter((t) => t.status !== 'Resolved').length,
+      refunds: tickets.filter((t) => t.category === 'Refund Request').length,
+      inquiries: tickets.filter((t) => t.category === 'General Inquiry').length,
+      recommendations: tickets.filter((t) => t.category === 'Recommendations').length,
+      spam: tickets.filter((t) => t.category === 'Spam').length,
+    }
+  }, [tickets])
+
   const filteredTickets = useMemo(() => {
     const needle = searchQuery.trim().toLowerCase()
-    return tickets.filter((ticket) => {
-      if (selectedCategory !== 'All' && ticket.category !== selectedCategory) {
+    const rank = { Critical: 0, High: 1, Medium: 2, Low: 3 }
+    const list = tickets.filter((ticket) => {
+      if (activeSection === 'refunds' && ticket.category !== 'Refund Request') return false
+      if (activeSection === 'inquiries' && ticket.category !== 'General Inquiry') return false
+      if (activeSection === 'recommendations' && ticket.category !== 'Recommendations') return false
+      if (activeSection === 'spam' && ticket.category !== 'Spam') return false
+      if (activeSection === 'urgency' && ticket.status === 'Resolved') return false
+
+      if (activeSection === 'board' && selectedCategory !== 'All' && ticket.category !== selectedCategory) {
         return false
       }
       if (selectedUrgency !== 'All' && ticket.urgency !== selectedUrgency) {
@@ -126,7 +152,23 @@ export default function App() {
         (ticket.order_or_account_id || '').toLowerCase().includes(needle)
       )
     })
-  }, [tickets, searchQuery, selectedCategory, selectedUrgency])
+
+    return [...list].sort((a, b) => {
+      const aRes = a.status === 'Resolved' ? 1 : 0
+      const bRes = b.status === 'Resolved' ? 1 : 0
+      if (aRes !== bRes) return aRes - bRes
+
+      if (sortBy === 'least_time') {
+        return a.remaining_sla_seconds - b.remaining_sla_seconds
+      }
+      if (sortBy === 'newest') {
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      }
+      const rDiff = (rank[a.urgency] ?? 9) - (rank[b.urgency] ?? 9)
+      if (rDiff !== 0) return rDiff
+      return a.remaining_sla_seconds - b.remaining_sla_seconds
+    })
+  }, [tickets, activeSection, searchQuery, selectedCategory, selectedUrgency, sortBy])
 
   const handleLoadSample = async () => {
     setLoadingSample(true)
@@ -204,54 +246,91 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-10">
-      <HeaderBar
+    <div className="flex min-h-screen bg-[#F8F6F1] text-[#280B0F]">
+      <Sidebar
+        activeSection={activeSection}
+        onSelectSection={setActiveSection}
+        counts={sectionCounts}
         connected={connected}
-        stats={stats}
-        loadingSample={loadingSample}
-        onLoadSample={handleLoadSample}
-        onOpenPaste={() => setPasteOpen(true)}
-        onOpenUpload={() => setUploadOpen(true)}
-        onOpenSla={handleOpenSla}
+        maskPii={maskPii}
+        onToggleMaskPii={() => setMaskPii((prev) => !prev)}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      <FilterBar
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        selectedCategory={selectedCategory}
-        onCategoryChange={setSelectedCategory}
-        selectedUrgency={selectedUrgency}
-        onUrgencyChange={setSelectedUrgency}
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
-        totalFiltered={filteredTickets.length}
-      />
+      <div className="flex min-w-0 flex-1 flex-col pb-10">
+        <HeaderBar
+          activeSection={activeSection}
+          stats={stats}
+          loadingSample={loadingSample}
+          onLoadSample={handleLoadSample}
+          onOpenPaste={() => setPasteOpen(true)}
+          onOpenUpload={() => setUploadOpen(true)}
+          onOpenSla={handleOpenSla}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+        />
 
-      {loading ? (
-        <div className="mx-auto max-w-[1600px] px-4 py-12 text-center text-sm text-slate-500 sm:px-6">
-          Connecting to triage backend...
-        </div>
-      ) : viewMode === 'kanban' ? (
-        <KanbanBoard
-          tickets={filteredTickets}
-          elapsedSeconds={elapsedSeconds}
-          onSelectTicket={(ticket) => setSelectedTicketId(ticket.id)}
-          onAdvanceStatus={handleAdvanceStatus}
-          updatingId={updatingId}
+        <FilterBar
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          selectedCategory={selectedCategory}
+          onCategoryChange={setSelectedCategory}
+          selectedUrgency={selectedUrgency}
+          onUrgencyChange={setSelectedUrgency}
+          sortBy={sortBy}
+          onSortChange={setSortBy}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          totalFiltered={filteredTickets.length}
+          showCategoryPills={activeSection === 'board'}
+          showViewToggle={activeSection === 'board'}
+          onResetFilters={() => {
+            setSearchQuery('')
+            setSelectedCategory('All')
+            setSelectedUrgency('All')
+            setSortBy('priority')
+          }}
         />
-      ) : (
-        <CompactListView
-          tickets={filteredTickets}
-          elapsedSeconds={elapsedSeconds}
-          onSelectTicket={(ticket) => setSelectedTicketId(ticket.id)}
-          onAdvanceStatus={handleAdvanceStatus}
-          updatingId={updatingId}
-        />
-      )}
+
+        {loading ? (
+          <div className="px-6 py-12 text-center text-sm text-[#61564D]">
+            Connecting to triage backend...
+          </div>
+        ) : activeSection !== 'board' ? (
+          <QueueDeskView
+            section={activeSection}
+            tickets={filteredTickets}
+            elapsedSeconds={elapsedSeconds}
+            maskPii={maskPii}
+            onSelectTicket={(ticket) => setSelectedTicketId(ticket.id)}
+            onAdvanceStatus={handleAdvanceStatus}
+            updatingId={updatingId}
+          />
+        ) : viewMode === 'kanban' ? (
+          <KanbanBoard
+            tickets={filteredTickets}
+            elapsedSeconds={elapsedSeconds}
+            maskPii={maskPii}
+            onSelectTicket={(ticket) => setSelectedTicketId(ticket.id)}
+            onAdvanceStatus={handleAdvanceStatus}
+            updatingId={updatingId}
+          />
+        ) : (
+          <CompactListView
+            tickets={filteredTickets}
+            elapsedSeconds={elapsedSeconds}
+            maskPii={maskPii}
+            onSelectTicket={(ticket) => setSelectedTicketId(ticket.id)}
+            onAdvanceStatus={handleAdvanceStatus}
+            updatingId={updatingId}
+          />
+        )}
+      </div>
 
       <TicketDetailDrawer
         ticket={selectedTicket}
         elapsedSeconds={elapsedSeconds}
+        maskPii={maskPii}
         onClose={() => setSelectedTicketId(null)}
         onPatchTicket={handlePatchTicket}
       />
@@ -275,13 +354,12 @@ export default function App() {
         onSave={handleSaveSla}
       />
 
-      {/* Toast Notification */}
       {toast && (
-        <div className="fixed right-5 bottom-5 z-50 flex max-w-md items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-900 px-4 py-3 text-xs font-medium text-white shadow-xl">
+        <div className="fixed right-5 bottom-5 z-50 flex max-w-md items-center gap-2.5 rounded-[8px] border border-[#C6B39A]/40 bg-[#3B1319] px-4 py-3 text-xs font-medium text-[#F8F1E9] shadow-lg">
           {toast.type === 'error' ? (
-            <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+            <AlertCircle className="h-4 w-4 shrink-0 text-[#FFB4AB]" />
           ) : (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#C6B39A]" />
           )}
           <span>{toast.message}</span>
         </div>

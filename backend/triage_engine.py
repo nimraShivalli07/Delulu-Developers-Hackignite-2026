@@ -82,6 +82,21 @@ REFUND_KEYWORDS = [
     "damaged hardware",
 ]
 
+RECOMMENDATION_KEYWORDS = [
+    "recommend",
+    "recommendation",
+    "feature request",
+    "suggestion",
+    "suggest",
+    "would love to see",
+    "feedback",
+    "improvement",
+    "roadmap",
+    "dark mode",
+    "integration idea",
+    "nice to have",
+]
+
 CRITICAL_SIGNALS = [
     "outage",
     "all users",
@@ -271,6 +286,15 @@ def _build_grounded_draft(
             f"Best regards,\nBilling Support Team"
         )
 
+    if category == "Recommendations":
+        return (
+            f"Hi {first_name},\n\n"
+            f"Thank you for sharing your product recommendation{ref_clause}. We have logged your "
+            f"feedback for our product team to review in upcoming planning.\n\n"
+            f"We appreciate you helping us improve!\n\n"
+            f"Best regards,\nProduct & Support Team"
+        )
+
     # General Inquiry
     return (
         f"Hi {first_name},\n\n"
@@ -296,6 +320,7 @@ def _offline_triage(
     spam_hits = [p for p in SPAM_PATTERNS if re.search(p, lower)]
     bug_hits = [kw for kw in BUG_KEYWORDS if kw in lower]
     refund_hits = [kw for kw in REFUND_KEYWORDS if kw in lower]
+    rec_hits = [kw for kw in RECOMMENDATION_KEYWORDS if kw in lower]
 
     # Classify category
     if spam_hits and not refund_hits and not bug_hits:
@@ -315,6 +340,10 @@ def _offline_triage(
         category = "Bug Report"
         confidence = min(0.90, 0.72 + 0.05 * len(bug_hits))
         reasoning = f"Technical issue keywords matched ({', '.join(bug_hits[:3])})"
+    elif rec_hits:
+        category = "Recommendations"
+        confidence = min(0.92, 0.78 + 0.05 * len(rec_hits))
+        reasoning = f"Product feedback/recommendation matched ({', '.join(rec_hits[:3])})"
     else:
         category = "General Inquiry"
         confidence = 0.78
@@ -364,6 +393,8 @@ def _offline_triage(
             f"Verify billing ledger and eligibility"
             f"{f' for {order_or_account_id}' if order_or_account_id else ''} before issuing any refund."
         )
+    elif category == "Recommendations":
+        requested_action = "Log customer feature recommendation in product feedback backlog and thank sender."
     else:
         requested_action = "Provide accurate product/account information and close inquiry."
 

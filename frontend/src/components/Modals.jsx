@@ -147,7 +147,7 @@ export function PasteEmailModal({ open, onClose, onSubmit }) {
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+            className="rounded-[6px] bg-[#3B1319] px-4 py-2 text-xs font-semibold text-white hover:bg-[#52262B] disabled:opacity-50"
           >
             {submitting ? 'Triaging...' : 'Ingest & Triage'}
           </button>
@@ -244,7 +244,7 @@ export function UploadFileModal({ open, onClose, onUpload }) {
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+            className="rounded-[6px] bg-[#3B1319] px-4 py-2 text-xs font-semibold text-white hover:bg-[#52262B] disabled:opacity-50"
           >
             {submitting ? 'Uploading...' : 'Upload & Process'}
           </button>
@@ -259,6 +259,7 @@ const SLA_FIELDS = [
   { key: 'Bug Report', label: 'Bug Report' },
   { key: 'Refund Request', label: 'Refund Request' },
   { key: 'General Inquiry', label: 'General Inquiry' },
+  { key: 'Recommendations', label: 'Recommendations' },
   { key: 'Spam', label: 'Spam' },
 ]
 
@@ -268,6 +269,7 @@ export function SlaSettingsModal({ open, onClose, initialConfig, onSave }) {
     'Bug Report': 8,
     'Refund Request': 24,
     'General Inquiry': 48,
+    Recommendations: 48,
     Spam: 72,
   })
   const [saving, setSaving] = useState(false)
@@ -352,7 +354,7 @@ export function SlaSettingsModal({ open, onClose, initialConfig, onSave }) {
           <button
             type="submit"
             disabled={saving}
-            className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+            className="rounded-[6px] bg-[#3B1319] px-4 py-2 text-xs font-semibold text-white hover:bg-[#52262B] disabled:opacity-50"
           >
             {saving ? 'Saving...' : 'Save SLA Rules'}
           </button>

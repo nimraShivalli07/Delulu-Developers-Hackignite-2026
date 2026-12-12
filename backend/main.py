@@ -305,6 +305,7 @@ def get_stats(db: Session = Depends(get_db)):
         "Bug Report": 0,
         "Refund Request": 0,
         "General Inquiry": 0,
+        "Recommendations": 0,
         "Spam": 0,
     }
     by_urgency: Dict[str, int] = {

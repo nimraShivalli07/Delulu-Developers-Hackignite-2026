@@ -14,6 +14,7 @@ DEFAULT_SLA_CONFIG: Dict[str, int] = {
     "Bug Report": 8,
     "Refund Request": 24,
     "General Inquiry": 48,
+    "Recommendations": 48,
     "Spam": 72,
 }
 

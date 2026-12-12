@@ -1,7 +1,7 @@
 from typing import Dict, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
-CategoryType = Literal["Bug Report", "Refund Request", "General Inquiry", "Spam"]
+CategoryType = Literal["Bug Report", "Refund Request", "General Inquiry", "Recommendations", "Spam"]
 UrgencyType = Literal["Critical", "High", "Medium", "Low"]
 SentimentType = Literal["Angry", "Frustrated", "Neutral", "Positive"]
 StatusType = Literal["New", "Draft Ready", "Ticket Created", "Resolved"]
@@ -110,6 +110,7 @@ class SlaConfigPayload(BaseModel):
     Bug_Report: Optional[int] = Field(default=None, alias="Bug Report", ge=1, le=720)
     Refund_Request: Optional[int] = Field(default=None, alias="Refund Request", ge=1, le=720)
     General_Inquiry: Optional[int] = Field(default=None, alias="General Inquiry", ge=1, le=720)
+    Recommendations: Optional[int] = Field(default=None, ge=1, le=720)
     Spam: Optional[int] = Field(default=None, ge=1, le=720)
 
     model_config = ConfigDict(populate_by_name=True)
@@ -120,6 +121,7 @@ class SlaConfigPayload(BaseModel):
             "Bug Report": self.Bug_Report,
             "Refund Request": self.Refund_Request,
             "General Inquiry": self.General_Inquiry,
+            "Recommendations": self.Recommendations,
             "Spam": self.Spam,
         }
         return {k: v for k, v in mapping.items() if v is not None}

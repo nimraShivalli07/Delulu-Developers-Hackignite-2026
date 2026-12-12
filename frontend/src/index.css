@@ -1,14 +1,49 @@
 @import "tailwindcss";
 
+:root {
+  --camel-coat: #c6b39a;
+  --boho: #7b694e;
+  --rubine: #8d3a3c;
+  --tamarind: #3b1319;
+  --italian-roast: #280b0f;
+
+  --wine: var(--tamarind);
+  --wine-hover: #52262b;
+  --wine-ink: var(--italian-roast);
+  --sand: var(--camel-coat);
+  --brown: var(--boho);
+  --cream: #f8f6f1;
+  --cream-card: #ffffff;
+  --cream-subtle: #f2ede6;
+  --cream-border: #eae5dd;
+  --muted-ink: #61564d;
+  --sla-red: var(--rubine);
+  --sla-red-bg: #f6e5e3;
+  --sla-warn: #b77a42;
+  --sla-warn-bg: #f8ebdd;
+  --sla-ok: #60765b;
+  --sla-ok-bg: #eaf0e7;
+}
+
+body {
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background-color: var(--cream);
+  color: var(--wine-ink);
+}
+
+.font-editorial {
+  font-family: 'Playfair Display', Georgia, serif;
+}
+
 @keyframes slaFlash {
   0%, 100% {
     opacity: 1;
   }
   50% {
-    opacity: 0.48;
+    opacity: 0.55;
   }
 }
 
 .animate-sla-overdue {
-  animation: slaFlash 1.2s ease-in-out infinite;
+  animation: slaFlash 1.4s ease-in-out infinite;
 }

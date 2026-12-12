@@ -1,8 +1,22 @@
 export const KANBAN_COLUMNS = ['New', 'Draft Ready', 'Ticket Created', 'Resolved']
 
-export const CATEGORIES = ['All', 'Bug Report', 'Refund Request', 'General Inquiry', 'Spam']
+export const CATEGORIES = [
+  'All',
+  'Bug Report',
+  'Refund Request',
+  'General Inquiry',
+  'Recommendations',
+  'Spam',
+]
 
 export const URGENCIES = ['All', 'Critical', 'High', 'Medium', 'Low']
+
+export const URGENCY_RANK = {
+  Critical: 0,
+  High: 1,
+  Medium: 2,
+  Low: 3,
+}
 
 export const NEXT_STATUS = {
   New: 'Draft Ready',
@@ -16,41 +30,43 @@ export const NEXT_STATUS_LABEL = {
   'Ticket Created': 'Resolve',
 }
 
+// Correspond Editorial Palette Styles
 export const URGENCY_STYLES = {
   Critical: {
-    badge: 'bg-red-50 text-red-700 border-red-200',
-    dot: 'bg-red-600',
-    border: 'border-l-red-500',
+    badge: 'bg-[#F6E5E3] text-[#8D3A3C] border-[#8D3A3C]/25',
+    dot: 'bg-[#8D3A3C]',
+    border: 'border-l-[#8D3A3C]',
   },
   High: {
-    badge: 'bg-orange-50 text-orange-700 border-orange-200',
-    dot: 'bg-orange-500',
-    border: 'border-l-orange-500',
+    badge: 'bg-[#F8EBDD] text-[#965F2F] border-[#B77A42]/30',
+    dot: 'bg-[#B77A42]',
+    border: 'border-l-[#B77A42]',
   },
   Medium: {
-    badge: 'bg-amber-50 text-amber-700 border-amber-200',
-    dot: 'bg-amber-500',
-    border: 'border-l-amber-400',
+    badge: 'bg-[#F2EDE6] text-[#7B694E] border-[#C6B39A]',
+    dot: 'bg-[#7B694E]',
+    border: 'border-l-[#C6B39A]',
   },
   Low: {
-    badge: 'bg-slate-100 text-slate-700 border-slate-200',
-    dot: 'bg-slate-400',
-    border: 'border-l-slate-300',
+    badge: 'bg-[#EAF0E7] text-[#5D7258] border-[#60765B]/25',
+    dot: 'bg-[#60765B]',
+    border: 'border-l-[#60765B]',
   },
 }
 
 export const SENTIMENT_STYLES = {
-  Angry: 'bg-rose-50 text-rose-700 border-rose-200',
-  Frustrated: 'bg-amber-50 text-amber-700 border-amber-200',
-  Neutral: 'bg-slate-100 text-slate-600 border-slate-200',
-  Positive: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  Angry: 'bg-[#F6E5E3] text-[#8D3A3C] border-[#8D3A3C]/20',
+  Frustrated: 'bg-[#F8EBDD] text-[#965F2F] border-[#B77A42]/25',
+  Neutral: 'bg-[#F2EDE6] text-[#61564D] border-[#EAE5DD]',
+  Positive: 'bg-[#EAF0E7] text-[#5D7258] border-[#60765B]/20',
 }
 
 export const CATEGORY_STYLES = {
-  'Bug Report': 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  'Refund Request': 'bg-purple-50 text-purple-700 border-purple-200',
-  'General Inquiry': 'bg-sky-50 text-sky-700 border-sky-200',
-  Spam: 'bg-zinc-100 text-zinc-600 border-zinc-300',
+  'Bug Report': 'bg-[#F6E5E3]/70 text-[#8D3A3C] border-[#8D3A3C]/20',
+  'Refund Request': 'bg-[#F8EBDD]/80 text-[#965F2F] border-[#B77A42]/25',
+  'General Inquiry': 'bg-[#F2EDE6] text-[#3B1319] border-[#C6B39A]',
+  Recommendations: 'bg-[#EAF0E7] text-[#5D7258] border-[#60765B]/25',
+  Spam: 'bg-[#EAE5DD] text-[#61564D] border-[#766D62]/30',
 }
 
 export function formatSlaCountdown(baseRemainingSeconds, elapsedSeconds, status) {
@@ -101,6 +117,69 @@ export function formatTimestamp(isoString) {
     hour: '2-digit',
     minute: '2-digit',
   })
+}
+
+export function maskEmail(email, enabled) {
+  if (!enabled || !email) return email
+  const [local, domain] = email.split('@')
+  if (!domain) return '***'
+  const prefix = local.slice(0, 2)
+  return `${prefix}***@${domain}`
+}
+
+export function maskRefId(refId, enabled) {
+  if (!enabled || !refId) return refId
+  if (refId.length <= 4) return '****'
+  return `***${refId.slice(-4)}`
+}
+
+/**
+ * Deterministic resource & phishing checks for Spam & Security inspection.
+ */
+export function analyzeSecuritySignals(ticket) {
+  const fullText = [
+    ticket.subject || '',
+    ...(ticket.messages || []).map((m) => m.body || ''),
+  ].join('\n')
+
+  const urlMatches = fullText.match(/https?:\/\/[^\s)>"']+/gi) || []
+  const suspiciousTld = /\.(biz|xyz|top|click|loan|gq)\b/i.test(
+    `${ticket.sender_email || ''} ${urlMatches.join(' ')}`
+  )
+  const phishingTriggers = [
+    'crypto bonus',
+    'free backlinks',
+    'congratulations you won',
+    'claim your prize',
+    'wire transfer',
+    'guaranteed roi',
+    '100% free',
+    'click here now',
+  ].filter((kw) => fullText.toLowerCase().includes(kw))
+
+  const checks = [
+    {
+      label: urlMatches.length > 0 ? `${urlMatches.length} External URL(s) Found` : 'No External URLs',
+      risk: urlMatches.length > 0 ? 'warn' : 'safe',
+      detail: urlMatches.length > 0 ? urlMatches[0] : 'Clean body',
+    },
+    {
+      label: suspiciousTld ? 'Unverified Promo/Bulk Domain' : 'Standard Domain Format',
+      risk: suspiciousTld ? 'warn' : 'safe',
+      detail: ticket.sender_email?.split('@')[1] || '',
+    },
+    {
+      label:
+        phishingTriggers.length > 0
+          ? `${phishingTriggers.length} Spam/Phishing Trigger(s)`
+          : 'No Phishing Triggers',
+      risk: phishingTriggers.length > 0 ? 'high' : 'safe',
+      detail: phishingTriggers.join(', ') || 'Passed keyword check',
+    },
+  ]
+
+  const isFlagged = urlMatches.length > 0 || suspiciousTld || phishingTriggers.length > 0
+  return { checks, isFlagged, urls: urlMatches }
 }
 
 export function downloadSampleCsv() {

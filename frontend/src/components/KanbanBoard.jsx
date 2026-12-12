@@ -2,48 +2,49 @@ import { KANBAN_COLUMNS } from '../utils'
 import TicketCard from './TicketCard'
 
 const COLUMN_ACCENTS = {
-  New: 'bg-slate-400',
-  'Draft Ready': 'bg-indigo-500',
-  'Ticket Created': 'bg-amber-500',
-  Resolved: 'bg-emerald-500',
+  New: 'bg-[#7B694E]',
+  'Draft Ready': 'bg-[#B77A42]',
+  'Ticket Created': 'bg-[#3B1319]',
+  Resolved: 'bg-[#60765B]',
 }
 
 export default function KanbanBoard({
   tickets,
   elapsedSeconds,
+  maskPii,
   onSelectTicket,
   onAdvanceStatus,
   updatingId,
 }) {
   return (
-    <div className="mx-auto max-w-[1600px] px-4 py-4 sm:px-6">
+    <div className="px-4 py-4 sm:px-6">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         {KANBAN_COLUMNS.map((column) => {
           const columnTickets = tickets.filter((t) => t.status === column)
           return (
             <section
               key={column}
-              className="flex min-h-[540px] flex-col rounded-2xl border border-slate-200 bg-slate-100/75 p-3"
+              className="flex min-h-[520px] flex-col rounded-[10px] border border-[#EAE5DD] bg-[#F2EDE6]/80 p-3"
             >
-              {/* Column Header */}
               <div className="mb-3 flex items-center justify-between px-1">
                 <div className="flex items-center gap-2">
                   <span
                     className={`h-2.5 w-2.5 rounded-full ${
-                      COLUMN_ACCENTS[column] || 'bg-slate-400'
+                      COLUMN_ACCENTS[column] || 'bg-[#7B694E]'
                     }`}
                   />
-                  <h2 className="text-sm font-bold text-slate-800">{column}</h2>
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[#280B0F]">
+                    {column}
+                  </h2>
                 </div>
-                <span className="inline-flex min-w-[24px] items-center justify-center rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs font-bold tabular-nums text-slate-700">
+                <span className="inline-flex min-w-[24px] items-center justify-center rounded-full border border-[#EAE5DD] bg-white px-2 py-0.5 text-xs font-bold tabular-nums text-[#3B1319]">
                   {columnTickets.length}
                 </span>
               </div>
 
-              {/* Cards */}
               <div className="flex flex-1 flex-col gap-3 overflow-y-auto pr-0.5">
                 {columnTickets.length === 0 ? (
-                  <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white/50 p-6 text-center text-xs font-medium text-slate-400">
+                  <div className="flex flex-1 items-center justify-center rounded-[8px] border border-dashed border-[#C6B39A] bg-[#FAF9F6] p-6 text-center text-xs font-medium text-[#61564D]">
                     No tickets in {column}
                   </div>
                 ) : (
@@ -52,6 +53,7 @@ export default function KanbanBoard({
                       key={ticket.id}
                       ticket={ticket}
                       elapsedSeconds={elapsedSeconds}
+                      maskPii={maskPii}
                       onSelect={onSelectTicket}
                       onAdvanceStatus={onAdvanceStatus}
                       updatingId={updatingId}

@@ -6,21 +6,24 @@ import {
   SENTIMENT_STYLES,
   URGENCY_STYLES,
   formatSlaCountdown,
+  maskEmail,
+  maskRefId,
 } from '../utils'
 
 export default function CompactListView({
   tickets,
   elapsedSeconds,
+  maskPii,
   onSelectTicket,
   onAdvanceStatus,
   updatingId,
 }) {
   return (
-    <div className="mx-auto max-w-[1600px] px-4 py-4 sm:px-6">
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+    <div className="px-4 py-4 sm:px-6">
+      <div className="overflow-hidden rounded-[9px] border border-[#EAE5DD] bg-white">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-            <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <table className="min-w-full divide-y divide-[#EAE5DD] text-left text-xs">
+            <thead className="bg-[#FAF9F6] text-[11px] font-bold uppercase tracking-wider text-[#61564D]">
               <tr>
                 <th className="px-4 py-3">Urgency</th>
                 <th className="px-4 py-3">Ticket &amp; Summary</th>
@@ -32,10 +35,10 @@ export default function CompactListView({
                 <th className="px-4 py-3 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#EAE5DD]">
               {tickets.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-sm text-slate-400">
+                  <td colSpan={8} className="px-4 py-12 text-center text-sm text-[#61564D]">
                     No tickets match the current filters.
                   </td>
                 </tr>
@@ -62,11 +65,11 @@ export default function CompactListView({
                     <tr
                       key={ticket.id}
                       onClick={() => onSelectTicket(ticket)}
-                      className="cursor-pointer transition hover:bg-slate-50"
+                      className="cursor-pointer transition hover:bg-[#FAF7F2]"
                     >
                       <td className="px-4 py-3 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-bold ${urgencyStyle.badge}`}
+                          className={`inline-flex items-center gap-1 rounded-[5px] border px-2 py-0.5 font-bold ${urgencyStyle.badge}`}
                         >
                           <span className={`h-1.5 w-1.5 rounded-full ${urgencyStyle.dot}`} />
                           {ticket.urgency}
@@ -74,19 +77,19 @@ export default function CompactListView({
                       </td>
 
                       <td className="max-w-md px-4 py-3">
-                        <p className="font-semibold text-slate-900">{ticket.subject}</p>
-                        <p className="mt-0.5 line-clamp-1 text-slate-500">{ticket.summary}</p>
+                        <p className="font-bold text-[#280B0F]">{ticket.subject}</p>
+                        <p className="mt-0.5 line-clamp-1 text-[#61564D]">{ticket.summary}</p>
                       </td>
 
                       <td className="px-4 py-3 whitespace-nowrap">
                         <div className="flex flex-col items-start gap-1">
                           <span
-                            className={`inline-flex rounded-md border px-2 py-0.5 font-semibold ${categoryStyle}`}
+                            className={`inline-flex rounded-[5px] border px-2 py-0.5 font-semibold ${categoryStyle}`}
                           >
                             {ticket.category} &bull; {Math.round((ticket.confidence ?? 0) * 100)}%
                           </span>
                           <span
-                            className={`inline-flex rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${sentimentStyle}`}
+                            className={`inline-flex rounded-[5px] border px-1.5 py-0.5 text-[10px] font-medium ${sentimentStyle}`}
                           >
                             {ticket.sentiment}
                           </span>
@@ -94,14 +97,16 @@ export default function CompactListView({
                       </td>
 
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <p className="font-medium text-slate-800">
-                          {ticket.sender_name || ticket.sender_email}
+                        <p className="font-semibold text-[#280B0F]">
+                          {maskPii
+                            ? maskEmail(ticket.sender_email, true)
+                            : ticket.sender_name || ticket.sender_email}
                         </p>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500">
-                          <span>{ticket.sender_email}</span>
+                        <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#61564D]">
+                          <span>{maskEmail(ticket.sender_email, maskPii)}</span>
                           {ticket.order_or_account_id && (
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-semibold text-slate-700">
-                              {ticket.order_or_account_id}
+                            <span className="rounded bg-[#F2EDE6] px-1.5 py-0.5 font-mono font-semibold text-[#3B1319]">
+                              {maskRefId(ticket.order_or_account_id, maskPii)}
                             </span>
                           )}
                         </div>
@@ -110,34 +115,34 @@ export default function CompactListView({
                       <td className="px-4 py-3 whitespace-nowrap">
                         <div className="flex flex-wrap gap-1">
                           {hasThread && (
-                            <span className="inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-700">
+                            <span className="inline-flex items-center gap-1 rounded border border-[#C6B39A] bg-[#F2EDE6] px-1.5 py-0.5 text-[11px] font-semibold text-[#3B1319]">
                               <Layers className="h-3 w-3" />
                               {ticket.message_count} Emails
                               {ticket.is_escalated ? ' • Escalated' : ''}
                             </span>
                           )}
                           {hasDup && (
-                            <span className="inline-flex items-center gap-1 rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[11px] font-semibold text-violet-700">
+                            <span className="inline-flex items-center gap-1 rounded border border-[#8D3A3C]/25 bg-[#F6E5E3] px-1.5 py-0.5 text-[11px] font-semibold text-[#8D3A3C]">
                               <ShieldBan className="h-3 w-3" />
                               Dup Blocked
                             </span>
                           )}
                           {!hasThread && !hasDup && (
-                            <span className="text-slate-400">Single msg</span>
+                            <span className="text-[#766D62]">Single msg</span>
                           )}
                         </div>
                       </td>
 
                       <td className="px-4 py-3 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-mono text-[11px] font-bold ${
+                          className={`inline-flex items-center gap-1 rounded-[5px] px-2 py-1 font-mono text-[11px] font-bold ${
                             sla.state === 'overdue'
-                              ? 'animate-sla-overdue bg-red-600 text-white'
+                              ? 'animate-sla-overdue bg-[#8D3A3C] text-white'
                               : sla.state === 'amber'
-                                ? 'border border-amber-300 bg-amber-50 text-amber-800'
+                                ? 'border border-[#B77A42]/30 bg-[#F8EBDD] text-[#965F2F]'
                                 : sla.state === 'resolved'
-                                  ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
-                                  : 'border border-slate-200 bg-slate-50 text-slate-700'
+                                  ? 'border border-[#60765B]/25 bg-[#EAF0E7] text-[#5D7258]'
+                                  : 'border border-[#EAE5DD] bg-[#FAF9F6] text-[#280B0F]'
                           }`}
                         >
                           {sla.state === 'overdue' ? (
@@ -150,7 +155,7 @@ export default function CompactListView({
                       </td>
 
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 font-semibold text-slate-700">
+                        <span className="rounded-full border border-[#EAE5DD] bg-[#F2EDE6] px-2.5 py-0.5 font-semibold text-[#3B1319]">
                           {ticket.status}
                         </span>
                       </td>
@@ -164,7 +169,7 @@ export default function CompactListView({
                               e.stopPropagation()
                               onAdvanceStatus(ticket.id, nextStatus)
                             }}
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-[6px] border border-[#EAE5DD] bg-[#FAF9F6] px-2.5 py-1 font-semibold text-[#3B1319] hover:border-[#7B694E] hover:bg-[#EDE7DE] disabled:opacity-50"
                           >
                             {updatingId === ticket.id ? 'Moving...' : nextLabel}
                             <ArrowRight className="h-3 w-3" />

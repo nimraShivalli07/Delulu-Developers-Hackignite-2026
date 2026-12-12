@@ -14,11 +14,14 @@ import {
   SENTIMENT_STYLES,
   URGENCY_STYLES,
   formatSlaCountdown,
+  maskEmail,
+  maskRefId,
 } from '../utils'
 
 export default function TicketCard({
   ticket,
   elapsedSeconds,
+  maskPii,
   onSelect,
   onAdvanceStatus,
   updatingId,
@@ -46,59 +49,56 @@ export default function TicketCard({
           onSelect(ticket)
         }
       }}
-      className={`group cursor-pointer rounded-xl border border-slate-200 border-l-4 ${urgencyStyle.border} bg-white p-3.5 shadow-xs transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md focus:ring-2 focus:ring-indigo-500 focus:outline-none`}
+      className={`group cursor-pointer rounded-[9px] border border-[#EAE5DD] border-l-4 ${urgencyStyle.border} bg-white p-3.5 transition duration-200 hover:-translate-y-0.5 hover:bg-[#FAF7F2] focus:ring-2 focus:ring-[#7B694E] focus:outline-none`}
     >
-      {/* Top Badges Row */}
+      {/* Top Badges */}
       <div className="flex flex-wrap items-center gap-1.5">
         <span
-          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold ${urgencyStyle.badge}`}
+          className={`inline-flex items-center gap-1 rounded-[5px] border px-2 py-0.5 text-[11px] font-bold ${urgencyStyle.badge}`}
         >
           <span className={`h-1.5 w-1.5 rounded-full ${urgencyStyle.dot}`} />
           {ticket.urgency}
         </span>
 
         <span
-          className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${categoryStyle}`}
+          className={`inline-flex items-center rounded-[5px] border px-2 py-0.5 text-[11px] font-semibold ${categoryStyle}`}
         >
           {ticket.category} &bull; {confidencePct}%
         </span>
 
         <span
-          className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium ${sentimentStyle}`}
+          className={`inline-flex items-center rounded-[5px] border px-2 py-0.5 text-[11px] font-medium ${sentimentStyle}`}
         >
           {ticket.sentiment}
         </span>
       </div>
 
       {/* Subject */}
-      <h3 className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug text-slate-900 group-hover:text-indigo-700">
+      <h3 className="mt-2.5 line-clamp-2 text-sm font-bold leading-snug text-[#280B0F] group-hover:text-[#3B1319]">
         {ticket.subject}
       </h3>
 
       {/* Sender & Order/Account ID */}
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#61564D]">
         <div className="flex min-w-0 items-center gap-1.5">
-          <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-          <span className="truncate font-medium text-slate-700">
-            {ticket.sender_name || ticket.sender_email}
+          <Mail className="h-3.5 w-3.5 shrink-0 text-[#766D62]" />
+          <span className="truncate font-semibold text-[#280B0F]">
+            {maskPii
+              ? maskEmail(ticket.sender_email, true)
+              : ticket.sender_name || ticket.sender_email}
           </span>
-          {ticket.sender_name && (
-            <span className="hidden truncate text-[11px] text-slate-400 sm:inline">
-              ({ticket.sender_email})
-            </span>
-          )}
         </div>
 
         {ticket.order_or_account_id && (
-          <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
-            <Hash className="h-3 w-3 text-slate-400" />
-            {ticket.order_or_account_id}
+          <span className="inline-flex items-center gap-1 rounded-[5px] border border-[#EAE5DD] bg-[#F2EDE6] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#3B1319]">
+            <Hash className="h-3 w-3 text-[#7B694E]" />
+            {maskRefId(ticket.order_or_account_id, maskPii)}
           </span>
         )}
       </div>
 
       {/* Summary */}
-      <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-600">
+      <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#61564D]">
         {ticket.summary}
       </p>
 
@@ -106,14 +106,14 @@ export default function TicketCard({
       {(hasMultipleOrEscalated || hasDuplicates) && (
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           {hasMultipleOrEscalated && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
-              <Layers className="h-3 w-3" />
+            <span className="inline-flex items-center gap-1 rounded-[5px] border border-[#C6B39A] bg-[#F2EDE6] px-2 py-0.5 text-[11px] font-semibold text-[#3B1319]">
+              <Layers className="h-3 w-3 text-[#7B694E]" />
               {ticket.message_count >= 2 ? `${ticket.message_count} Emails` : '2+ Emails'} &bull;{' '}
               {ticket.is_escalated ? 'Escalated' : 'Thread'}
             </span>
           )}
           {hasDuplicates && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700">
+            <span className="inline-flex items-center gap-1 rounded-[5px] border border-[#8D3A3C]/25 bg-[#F6E5E3] px-2 py-0.5 text-[11px] font-semibold text-[#8D3A3C]">
               <ShieldBan className="h-3 w-3" />
               Duplicate Blocked
             </span>
@@ -122,16 +122,16 @@ export default function TicketCard({
       )}
 
       {/* Footer: Live SLA Timer + Quick Move Button */}
-      <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#EAE5DD] pt-2.5">
         <div
-          className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-mono text-[11px] font-bold ${
+          className={`inline-flex items-center gap-1 rounded-[5px] px-2 py-1 font-mono text-[11px] font-bold ${
             sla.state === 'overdue'
-              ? 'animate-sla-overdue border border-red-300 bg-red-600 text-white'
+              ? 'animate-sla-overdue bg-[#8D3A3C] text-white'
               : sla.state === 'amber'
-                ? 'border border-amber-300 bg-amber-50 text-amber-800'
+                ? 'border border-[#B77A42]/30 bg-[#F8EBDD] text-[#965F2F]'
                 : sla.state === 'resolved'
-                  ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
-                  : 'border border-slate-200 bg-slate-50 text-slate-700'
+                  ? 'border border-[#60765B]/25 bg-[#EAF0E7] text-[#5D7258]'
+                  : 'border border-[#EAE5DD] bg-[#FAF9F6] text-[#280B0F]'
           }`}
         >
           {sla.state === 'overdue' ? (
@@ -150,7 +150,7 @@ export default function TicketCard({
               e.stopPropagation()
               onAdvanceStatus(ticket.id, nextStatus)
             }}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-[6px] border border-[#EAE5DD] bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-semibold text-[#3B1319] transition hover:border-[#7B694E] hover:bg-[#EDE7DE] disabled:opacity-50"
           >
             <span>{updatingId === ticket.id ? 'Moving...' : nextLabel}</span>
             <ArrowRight className="h-3 w-3" />
