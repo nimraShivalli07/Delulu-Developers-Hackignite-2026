@@ -38,6 +38,22 @@ export default function TicketCard({
   const nextStatus = NEXT_STATUS[ticket.status]
   const nextLabel = NEXT_STATUS_LABEL[ticket.status]
 
+  const totalSlaSeconds = Math.max(1, (ticket.sla_hours || 24) * 3600)
+  const liveRemaining =
+    ticket.status === 'Resolved'
+      ? totalSlaSeconds
+      : ticket.remaining_sla_seconds - elapsedSeconds
+  const remainingPct =
+    ticket.status === 'Resolved'
+      ? 100
+      : Math.max(0, Math.min(100, Math.round((liveRemaining / totalSlaSeconds) * 100)))
+  const barColor =
+    sla.state === 'overdue'
+      ? 'bg-[#8D3A3C]'
+      : sla.state === 'amber' || remainingPct < 35
+        ? 'bg-[#B77A42]'
+        : 'bg-[#60765B]'
+
   return (
     <div
       role="button"
@@ -125,6 +141,20 @@ export default function TicketCard({
           )}
         </div>
       )}
+
+      {/* Visual SLA Deadline Progress Bar */}
+      <div className="mt-3">
+        <div className="mb-1 flex items-center justify-between text-[10px] font-semibold text-[#61564D]">
+          <span>SLA Deadline</span>
+          <span>{ticket.status === 'Resolved' ? 'Completed' : `${remainingPct}% left`}</span>
+        </div>
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAE5DD]">
+          <div
+            className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+            style={{ width: `${sla.state === 'overdue' ? 100 : remainingPct}%` }}
+          />
+        </div>
+      </div>
 
       {/* Footer: Live SLA Timer + Quick Move Button */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#EAE5DD] pt-2.5">

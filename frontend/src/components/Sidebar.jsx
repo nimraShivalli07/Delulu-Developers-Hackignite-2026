@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   Flame,
   HelpCircle,
   LayoutDashboard,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react'
 
 const NAV_ITEMS = [
+  { id: 'dashboard', label: 'Dashboard', hint: 'SLA health & analytics', icon: BarChart3, badgeKey: 'all' },
   { id: 'board', label: 'Action Board', hint: 'All workflow stages', icon: LayoutDashboard, badgeKey: 'all' },
   { id: 'urgency', label: 'Urgency Queue', hint: 'Critical → Low priority', icon: Flame, badgeKey: 'urgent' },
   { id: 'refunds', label: 'Refunds & Timers', hint: 'Least time left first', icon: Receipt, badgeKey: 'refunds' },

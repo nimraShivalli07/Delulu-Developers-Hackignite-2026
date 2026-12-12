@@ -12,6 +12,11 @@ import {
 } from 'lucide-react'
 
 const SECTION_DESCRIPTIONS = {
+  dashboard: {
+    eyebrow: 'EXECUTIVE TRIAGE OVERVIEW',
+    title: 'Operations Dashboard & SLA Health',
+    subtitle: 'Live deadline risk, category mix, urgency breakdown, and closest expiring tickets.',
+  },
   board: {
     eyebrow: 'ALL INBOUND TRIAGE',
     title: 'Smart Email Triage & Action Board',

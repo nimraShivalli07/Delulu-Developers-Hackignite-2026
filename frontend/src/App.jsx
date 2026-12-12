@@ -12,6 +12,7 @@ import {
   uploadEmailsFile,
 } from './api'
 import CompactListView from './components/CompactListView'
+import DashboardView from './components/DashboardView'
 import FilterBar from './components/FilterBar'
 import HeaderBar from './components/HeaderBar'
 import KanbanBoard from './components/KanbanBoard'
@@ -320,39 +321,49 @@ export default function App() {
           </div>
         )}
 
-        <FilterBar
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          selectedCategory={selectedCategory}
-          onCategoryChange={setSelectedCategory}
-          selectedUrgency={selectedUrgency}
-          onUrgencyChange={setSelectedUrgency}
-          sortBy={sortBy}
-          onSortChange={setSortBy}
-          duplicatesOnly={duplicatesOnly}
-          onToggleDuplicatesOnly={() => setDuplicatesOnly((prev) => !prev)}
-          viewMode={viewMode}
-          onViewModeChange={setViewMode}
-          totalFiltered={filteredTickets.length}
-          showCategoryPills={activeSection === 'board'}
-          showViewToggle={activeSection === 'board'}
-          onResetFilters={() => {
-            setSearchQuery('')
-            setSelectedCategory('All')
-            setSelectedUrgency('All')
-            setSortBy('least_time')
-            setDuplicatesOnly(false)
-          }}
-          onExportCsv={() => {
-            exportTicketsCsv(filteredTickets)
-            showToast(`Exported ${filteredTickets.length} ticket(s) to CSV`)
-          }}
-        />
+        {activeSection !== 'dashboard' && (
+          <FilterBar
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            selectedCategory={selectedCategory}
+            onCategoryChange={setSelectedCategory}
+            selectedUrgency={selectedUrgency}
+            onUrgencyChange={setSelectedUrgency}
+            sortBy={sortBy}
+            onSortChange={setSortBy}
+            duplicatesOnly={duplicatesOnly}
+            onToggleDuplicatesOnly={() => setDuplicatesOnly((prev) => !prev)}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
+            totalFiltered={filteredTickets.length}
+            showCategoryPills={activeSection === 'board'}
+            showViewToggle={activeSection === 'board'}
+            onResetFilters={() => {
+              setSearchQuery('')
+              setSelectedCategory('All')
+              setSelectedUrgency('All')
+              setSortBy('least_time')
+              setDuplicatesOnly(false)
+            }}
+            onExportCsv={() => {
+              exportTicketsCsv(filteredTickets)
+              showToast(`Exported ${filteredTickets.length} ticket(s) to CSV`)
+            }}
+          />
+        )}
 
         {loading ? (
           <div className="px-6 py-12 text-center text-sm text-[#61564D]">
             Connecting to triage backend...
           </div>
+        ) : activeSection === 'dashboard' ? (
+          <DashboardView
+            tickets={tickets}
+            stats={stats}
+            elapsedSeconds={elapsedSeconds}
+            onSelectTicket={(ticket) => setSelectedTicketId(ticket.id)}
+            onNavigateSection={setActiveSection}
+          />
         ) : activeSection !== 'board' ? (
           <QueueDeskView
             section={activeSection}
