@@ -136,7 +136,19 @@ def build_sample_emails() -> List[EmailIngestRequest]:
             received_at=ago(hours=1, minutes=30),
             initial_status="Resolved",
         ),
-        # 11. Spam
+        # 11. Refund Time-Limit (Critical SLA — ~20m remaining)
+        EmailIngestRequest(
+            sender_email="kiran.rao@retailpulse.com",
+            sender_name="Kiran Rao",
+            subject="URGENT: Refund time limit expires today for Order #ORD-9104",
+            body=(
+                "Hi billing team, we were overcharged $299 on Order #ORD-9104 and our finance "
+                "refund window closes soon. If this isn't reviewed immediately, our bank will "
+                "file a chargeback. Please escalate!"
+            ),
+            received_at=ago(hours=3, minutes=40),
+        ),
+        # 12. Spam
         EmailIngestRequest(
             sender_email="promo@fast-seo-boosters.biz",
             sender_name="Fast SEO Boosters",

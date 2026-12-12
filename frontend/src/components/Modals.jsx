@@ -65,6 +65,31 @@ export function PasteEmailModal({ open, onClose, onSubmit }) {
     }
   }
 
+  const fillPreset = (preset) => {
+    if (preset === 'refund_limit') {
+      setSenderName('Kiran Rao')
+      setSenderEmail('kiran.rao@retailpulse.com')
+      setSubject('URGENT: Refund time limit expires today for Order #ORD-9104')
+      setBody(
+        "Hi billing team, we were overcharged $299 on Order #ORD-9104 and our finance refund window closes in 3 hours. If this isn't reviewed immediately, our bank will file a chargeback. Please escalate!"
+      )
+    } else if (preset === 'critical_bug') {
+      setSenderName('Aarav Mehta')
+      setSenderEmail('aarav@payflow.io')
+      setSubject('URGENT: Production checkout API returning HTTP 500 for all users')
+      setBody(
+        'Our production checkout is completely down and all users are seeing HTTP 500 errors. Please escalate immediately!'
+      )
+    } else if (preset === 'medium_refund') {
+      setSenderName('Rohan Verma')
+      setSenderEmail('rohan@studio9.co')
+      setSubject('Refund request for Order #ORD-6410')
+      setBody(
+        'Hello, I would like to request a refund for my recent subscription order #ORD-6410 as we switched plans.'
+      )
+    }
+  }
+
   return (
     <ModalShell
       title="Paste Inbound Email"
@@ -73,6 +98,33 @@ export function PasteEmailModal({ open, onClose, onSubmit }) {
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-3.5">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-[7px] border border-[#EAE5DD] bg-[#FAF9F6] px-2.5 py-2">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#7B694E]">
+            Quick Fill:
+          </span>
+          <button
+            type="button"
+            onClick={() => fillPreset('refund_limit')}
+            className="rounded-full border border-[#8D3A3C]/30 bg-[#F6E5E3] px-2.5 py-0.5 text-[11px] font-semibold text-[#8D3A3C] hover:opacity-85"
+          >
+            Refund Time-Limit
+          </button>
+          <button
+            type="button"
+            onClick={() => fillPreset('critical_bug')}
+            className="rounded-full border border-[#B77A42]/30 bg-[#F8EBDD] px-2.5 py-0.5 text-[11px] font-semibold text-[#965F2F] hover:opacity-85"
+          >
+            Critical Bug
+          </button>
+          <button
+            type="button"
+            onClick={() => fillPreset('medium_refund')}
+            className="rounded-full border border-[#EAE5DD] bg-[#F2EDE6] px-2.5 py-0.5 text-[11px] font-semibold text-[#3B1319] hover:opacity-85"
+          >
+            Medium Refund
+          </button>
+        </div>
+
         {error && (
           <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
             {error}
