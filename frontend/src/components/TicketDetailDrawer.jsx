@@ -11,6 +11,7 @@ import {
   ShieldAlert,
   ShieldBan,
   Sparkles,
+  Trash2,
   TrendingUp,
   User,
   X,
@@ -31,6 +32,7 @@ export default function TicketDetailDrawer({
   maskPii,
   onClose,
   onPatchTicket,
+  onMoveToBin,
 }) {
   const [draftReply, setDraftReply] = useState('')
   const [savingDraft, setSavingDraft] = useState(false)
@@ -336,9 +338,23 @@ export default function TicketDetailDrawer({
               className="w-full rounded-lg border border-slate-300 bg-slate-50 p-3 text-xs leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none"
             />
 
-            <div className="mt-3 flex flex-wrap items-center justify-end gap-2.5">
-              <button
-                type="button"
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5">
+              {onMoveToBin ? (
+                <button
+                  type="button"
+                  onClick={() => onMoveToBin(ticket.id)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#8D3A3C]/30 bg-[#F6E5E3] px-3 py-2 text-xs font-semibold text-[#8D3A3C] transition hover:opacity-85"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Move to Bin
+                </button>
+              ) : (
+                <span />
+              )}
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
                 disabled={!draftReply}
                 onClick={async () => {
                   if (!draftReply) return
@@ -366,15 +382,16 @@ export default function TicketDetailDrawer({
                 {savingDraft ? 'Saving...' : 'Save Draft'}
               </button>
 
-              <button
-                type="button"
-                onClick={handleApproveAndResolve}
-                disabled={resolving || savingDraft}
-                className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#3B1319] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#52262B] disabled:opacity-50"
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                {resolving ? 'Resolving...' : 'Approve & Resolve'}
-              </button>
+                <button
+                  type="button"
+                  onClick={handleApproveAndResolve}
+                  disabled={resolving || savingDraft}
+                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#3B1319] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#52262B] disabled:opacity-50"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  {resolving ? 'Sending...' : 'Send Reply & Resolve'}
+                </button>
+              </div>
             </div>
           </section>
         </div>

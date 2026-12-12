@@ -2,12 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertCircle, AlertTriangle, CheckCircle2 } from 'lucide-react'
 import {
   checkHealth,
+  fetchBinTickets,
   fetchSlaConfig,
   fetchStats,
   fetchTickets,
   ingestEmail,
   loadSampleInbox,
+  moveTicketToBin,
   patchTicket,
+  restoreTicketFromBin,
   updateSlaConfig,
   uploadEmailsFile,
 } from './api'
@@ -16,6 +19,7 @@ import DashboardView from './components/DashboardView'
 import FilterBar from './components/FilterBar'
 import HeaderBar from './components/HeaderBar'
 import KanbanBoard from './components/KanbanBoard'
+import LoginScreen from './components/LoginScreen'
 import { PasteEmailModal, SlaSettingsModal, UploadFileModal } from './components/Modals'
 import QueueDeskView from './components/QueueDeskView'
 import Sidebar from './components/Sidebar'
@@ -24,12 +28,28 @@ import { exportTicketsCsv } from './utils'
 
 export default function App() {
   const [tickets, setTickets] = useState([])
+  const [binTickets, setBinTickets] = useState([])
   const [stats, setStats] = useState(null)
   const [slaConfig, setSlaConfig] = useState(null)
   const [connected, setConnected] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadingSample, setLoadingSample] = useState(false)
   const [updatingId, setUpdatingId] = useState(null)
+
+  const [user, setUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem('correspond_user')
+      return saved ? JSON.parse(saved) : null
+    } catch {
+      return null
+    }
+  })
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('correspond_dark') === 'true')
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light')
+    localStorage.setItem('correspond_dark', String(darkMode))
+  }, [darkMode])
 
   // Live 1-second timer tick for SLA countdowns
   const [fetchedAtMs, setFetchedAtMs] = useState(() => Date.now())
@@ -66,18 +86,52 @@ export default function App() {
   useEffect(() => {
     if (!toast) return
     const timer = setTimeout(() => setToast(null), 4000)
-    return () => clearTimeout(timer)
+    const handleMoveToBin = async (ticketId) => {
+    try {
+      await moveTicketToBin(ticketId)
+      setSelectedTicketId(null)
+      await refreshBoard()
+      showToast(`Ticket #${ticketId} moved to Bin`)
+    } catch (err) {
+      showToast(err.message || 'Failed to move ticket to Bin', 'error')
+    }
+  }
+
+  const handleRestoreFromBin = async (ticketId) => {
+    try {
+      await restoreTicketFromBin(ticketId)
+      await refreshBoard()
+      showToast(`Ticket #${ticketId} restored from Bin`)
+    } catch (err) {
+      showToast(err.message || 'Failed to restore ticket', 'error')
+    }
+  }
+
+  if (!user) {
+    return (
+      <LoginScreen
+        onLogin={(u) => {
+          localStorage.setItem('correspond_user', JSON.stringify(u))
+          setUser(u)
+        }}
+      />
+    )
+  }
+
+  return () => clearTimeout(timer)
   }, [toast])
 
   const refreshBoard = useCallback(async () => {
     try {
-      const [, ticketsData, statsData, slaData] = await Promise.all([
+      const [, ticketsData, binData, statsData, slaData] = await Promise.all([
         checkHealth(),
         fetchTickets(),
+        fetchBinTickets(),
         fetchStats(),
         fetchSlaConfig(),
       ])
       setTickets(ticketsData)
+      setBinTickets(binData)
       setStats(statsData)
       setSlaConfig(slaData)
       setConnected(true)
@@ -102,14 +156,78 @@ export default function App() {
         setConnected(false)
       }
     }, 15000)
-    return () => clearInterval(pollTimer)
+    const handleMoveToBin = async (ticketId) => {
+    try {
+      await moveTicketToBin(ticketId)
+      setSelectedTicketId(null)
+      await refreshBoard()
+      showToast(`Ticket #${ticketId} moved to Bin`)
+    } catch (err) {
+      showToast(err.message || 'Failed to move ticket to Bin', 'error')
+    }
+  }
+
+  const handleRestoreFromBin = async (ticketId) => {
+    try {
+      await restoreTicketFromBin(ticketId)
+      await refreshBoard()
+      showToast(`Ticket #${ticketId} restored from Bin`)
+    } catch (err) {
+      showToast(err.message || 'Failed to restore ticket', 'error')
+    }
+  }
+
+  if (!user) {
+    return (
+      <LoginScreen
+        onLogin={(u) => {
+          localStorage.setItem('correspond_user', JSON.stringify(u))
+          setUser(u)
+        }}
+      />
+    )
+  }
+
+  return () => clearInterval(pollTimer)
   }, [refreshBoard])
 
   useEffect(() => {
     const tick = setInterval(() => {
       setNowMs(Date.now())
     }, 1000)
-    return () => clearInterval(tick)
+    const handleMoveToBin = async (ticketId) => {
+    try {
+      await moveTicketToBin(ticketId)
+      setSelectedTicketId(null)
+      await refreshBoard()
+      showToast(`Ticket #${ticketId} moved to Bin`)
+    } catch (err) {
+      showToast(err.message || 'Failed to move ticket to Bin', 'error')
+    }
+  }
+
+  const handleRestoreFromBin = async (ticketId) => {
+    try {
+      await restoreTicketFromBin(ticketId)
+      await refreshBoard()
+      showToast(`Ticket #${ticketId} restored from Bin`)
+    } catch (err) {
+      showToast(err.message || 'Failed to restore ticket', 'error')
+    }
+  }
+
+  if (!user) {
+    return (
+      <LoginScreen
+        onLogin={(u) => {
+          localStorage.setItem('correspond_user', JSON.stringify(u))
+          setUser(u)
+        }}
+      />
+    )
+  }
+
+  return () => clearInterval(tick)
   }, [])
 
   // Keyboard shortcuts: '/' focuses search, 'Escape' closes drawer or modals
@@ -128,7 +246,39 @@ export default function App() {
       }
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    const handleMoveToBin = async (ticketId) => {
+    try {
+      await moveTicketToBin(ticketId)
+      setSelectedTicketId(null)
+      await refreshBoard()
+      showToast(`Ticket #${ticketId} moved to Bin`)
+    } catch (err) {
+      showToast(err.message || 'Failed to move ticket to Bin', 'error')
+    }
+  }
+
+  const handleRestoreFromBin = async (ticketId) => {
+    try {
+      await restoreTicketFromBin(ticketId)
+      await refreshBoard()
+      showToast(`Ticket #${ticketId} restored from Bin`)
+    } catch (err) {
+      showToast(err.message || 'Failed to restore ticket', 'error')
+    }
+  }
+
+  if (!user) {
+    return (
+      <LoginScreen
+        onLogin={(u) => {
+          localStorage.setItem('correspond_user', JSON.stringify(u))
+          setUser(u)
+        }}
+      />
+    )
+  }
+
+  return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
   const elapsedSeconds = Math.max(0, Math.floor((nowMs - fetchedAtMs) / 1000))
@@ -146,8 +296,9 @@ export default function App() {
       inquiries: tickets.filter((t) => t.category === 'General Inquiry').length,
       recommendations: tickets.filter((t) => t.category === 'Recommendations').length,
       spam: tickets.filter((t) => t.category === 'Spam').length,
+      bin: binTickets.length,
     }
-  }, [tickets])
+  }, [tickets, binTickets])
 
   const filteredTickets = useMemo(() => {
     const needle = searchQuery.trim().toLowerCase()
@@ -169,7 +320,39 @@ export default function App() {
         return false
       }
       if (!needle) return true
-      return (
+      const handleMoveToBin = async (ticketId) => {
+    try {
+      await moveTicketToBin(ticketId)
+      setSelectedTicketId(null)
+      await refreshBoard()
+      showToast(`Ticket #${ticketId} moved to Bin`)
+    } catch (err) {
+      showToast(err.message || 'Failed to move ticket to Bin', 'error')
+    }
+  }
+
+  const handleRestoreFromBin = async (ticketId) => {
+    try {
+      await restoreTicketFromBin(ticketId)
+      await refreshBoard()
+      showToast(`Ticket #${ticketId} restored from Bin`)
+    } catch (err) {
+      showToast(err.message || 'Failed to restore ticket', 'error')
+    }
+  }
+
+  if (!user) {
+    return (
+      <LoginScreen
+        onLogin={(u) => {
+          localStorage.setItem('correspond_user', JSON.stringify(u))
+          setUser(u)
+        }}
+      />
+    )
+  }
+
+  return (
         ticket.subject.toLowerCase().includes(needle) ||
         ticket.sender_email.toLowerCase().includes(needle) ||
         (ticket.sender_name || '').toLowerCase().includes(needle) ||
@@ -275,6 +458,38 @@ export default function App() {
     setSlaOpen(true)
   }
 
+  const handleMoveToBin = async (ticketId) => {
+    try {
+      await moveTicketToBin(ticketId)
+      setSelectedTicketId(null)
+      await refreshBoard()
+      showToast(`Ticket #${ticketId} moved to Bin`)
+    } catch (err) {
+      showToast(err.message || 'Failed to move ticket to Bin', 'error')
+    }
+  }
+
+  const handleRestoreFromBin = async (ticketId) => {
+    try {
+      await restoreTicketFromBin(ticketId)
+      await refreshBoard()
+      showToast(`Ticket #${ticketId} restored from Bin`)
+    } catch (err) {
+      showToast(err.message || 'Failed to restore ticket', 'error')
+    }
+  }
+
+  if (!user) {
+    return (
+      <LoginScreen
+        onLogin={(u) => {
+          localStorage.setItem('correspond_user', JSON.stringify(u))
+          setUser(u)
+        }}
+      />
+    )
+  }
+
   return (
     <div className="flex min-h-screen bg-[#F8F6F1] text-[#280B0F]">
       <Sidebar
@@ -284,6 +499,13 @@ export default function App() {
         connected={connected}
         maskPii={maskPii}
         onToggleMaskPii={() => setMaskPii((prev) => !prev)}
+        darkMode={darkMode}
+        onToggleDarkMode={() => setDarkMode((prev) => !prev)}
+        userEmail={user.email}
+        onLogout={() => {
+          localStorage.removeItem('correspond_user')
+          setUser(null)
+        }}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
@@ -364,6 +586,33 @@ export default function App() {
             onSelectTicket={(ticket) => setSelectedTicketId(ticket.id)}
             onNavigateSection={setActiveSection}
           />
+        ) : activeSection === 'bin' ? (
+          <div className="space-y-3 px-4 py-4 sm:px-6">
+            {binTickets.length === 0 ? (
+              <div className="rounded-[10px] border border-dashed border-[#C6B39A] bg-white p-10 text-center text-xs text-[#61564D]">
+                Bin is empty. Deleted tickets appear here and can be restored anytime.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                {binTickets.map((t) => (
+                  <div key={t.id} className="rounded-[9px] border border-[#EAE5DD] bg-white p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[#8D3A3C]">#{t.id} &bull; {t.category} &bull; {t.urgency}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRestoreFromBin(t.id)}
+                        className="rounded-[6px] bg-[#3B1319] px-3 py-1 text-xs font-semibold text-white hover:bg-[#52262B]"
+                      >
+                        Restore Ticket
+                      </button>
+                    </div>
+                    <h3 className="mt-2 text-sm font-bold text-[#280B0F]">{t.subject}</h3>
+                    <p className="mt-1 text-xs text-[#61564D]">{t.summary}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         ) : activeSection !== 'board' ? (
           <QueueDeskView
             section={activeSection}
@@ -401,6 +650,7 @@ export default function App() {
         maskPii={maskPii}
         onClose={() => setSelectedTicketId(null)}
         onPatchTicket={handlePatchTicket}
+        onMoveToBin={handleMoveToBin}
       />
 
       <PasteEmailModal

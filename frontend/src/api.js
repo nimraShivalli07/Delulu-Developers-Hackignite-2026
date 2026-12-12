@@ -58,6 +58,18 @@ export function patchTicket(ticketId, payload) {
   })
 }
 
+export function fetchBinTickets() {
+  return request('/api/bin')
+}
+
+export function moveTicketToBin(ticketId) {
+  return request(`/api/tickets/${ticketId}`, { method: 'DELETE' })
+}
+
+export function restoreTicketFromBin(ticketId) {
+  return request(`/api/tickets/${ticketId}/restore`, { method: 'POST' })
+}
+
 export function fetchSlaConfig() {
   return request('/api/sla-config')
 }

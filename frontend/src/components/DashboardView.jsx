@@ -30,7 +30,27 @@ export default function DashboardView({
   ]
 
   const categories = ['Bug Report', 'Refund Request', 'General Inquiry', 'Recommendations', 'Spam']
-  const urgencies = ['Critical', 'High', 'Medium', 'Low']
+  const urgencies = [
+    { name: 'Critical', color: '#8D3A3C' },
+    { name: 'High', color: '#B77A42' },
+    { name: 'Medium', color: '#7B694E' },
+    { name: 'Low', color: '#60765B' },
+  ]
+
+  const urgencyCounts = urgencies.map((u) => ({
+    ...u,
+    count: stats?.by_urgency?.[u.name] ?? tickets.filter((t) => t.urgency === u.name).length,
+  }))
+  const urgencyTotal = urgencyCounts.reduce((acc, u) => acc + u.count, 0) || 1
+  let cumulativePct = 0
+  const pieStops = urgencyCounts
+    .map((u) => {
+      const start = cumulativePct
+      const slice = (u.count / urgencyTotal) * 100
+      cumulativePct += slice
+      return `${u.color} ${start.toFixed(1)}% ${cumulativePct.toFixed(1)}%`
+    })
+    .join(', ')
 
   const urgentWatchlist = [...tickets]
     .filter((t) => t.status !== 'Resolved')
@@ -114,23 +134,36 @@ export default function DashboardView({
 
             <div className="space-y-2.5">
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#61564D]">
-                Urgency Levels
+                Urgency Pie Chart
               </p>
-              {urgencies.map((urg) => {
-                const count = stats?.by_urgency?.[urg] ?? tickets.filter((t) => t.urgency === urg).length
-                const style = URGENCY_STYLES[urg] || URGENCY_STYLES.Low
-                return (
-                  <div key={urg} className="flex items-center justify-between text-xs">
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-[5px] border px-2 py-0.5 font-bold ${style.badge}`}
-                    >
-                      <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
-                      {urg}
-                    </span>
-                    <span className="font-mono font-bold text-[#280B0F]">{count}</span>
-                  </div>
-                )
-              })}
+              <div className="flex items-center gap-4">
+                <div
+                  className="h-28 w-28 shrink-0 rounded-full border border-[#EAE5DD]"
+                  style={{
+                    background: `conic-gradient(${pieStops})`,
+                  }}
+                  title="Urgency Distribution Pie Chart"
+                />
+                <div className="flex-1 space-y-1.5">
+                  {urgencyCounts.map((u) => {
+                    const pct = Math.round((u.count / urgencyTotal) * 100)
+                    return (
+                      <div key={u.name} className="flex items-center justify-between text-xs">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#280B0F]">
+                          <span
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: u.color }}
+                          />
+                          {u.name}
+                        </span>
+                        <span className="font-mono font-bold text-[#61564D]">
+                          {u.count} ({pct}%)
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
             </div>
           </div>
         </section>

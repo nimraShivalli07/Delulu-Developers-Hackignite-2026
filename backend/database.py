@@ -37,6 +37,7 @@ class Ticket(Base):
     created_at = Column(String(64), nullable=False)
     sla_deadline = Column(String(64), nullable=False)
     is_escalated = Column(Boolean, nullable=False, default=False)
+    is_deleted = Column(Boolean, nullable=False, default=False)
     draft_reply = Column(Text, nullable=False, default="")
 
     messages = relationship(
@@ -64,8 +65,13 @@ class Message(Base):
 
 
 def init_db() -> None:
-    """Create database tables if they do not exist."""
+    """Create database tables if they do not exist and run lightweight migrations."""
     Base.metadata.create_all(bind=engine)
+    with engine.connect() as conn:
+        cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(tickets)").fetchall()]
+        if "is_deleted" not in cols:
+            conn.exec_driver_sql("ALTER TABLE tickets ADD COLUMN is_deleted BOOLEAN NOT NULL DEFAULT 0")
+            conn.commit()
 
 
 def get_db():

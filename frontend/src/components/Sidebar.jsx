@@ -4,23 +4,28 @@ import {
   HelpCircle,
   LayoutDashboard,
   Lightbulb,
+  LogOut,
+  Moon,
   Receipt,
   ShieldCheck,
   ShieldAlert,
   Lock,
   Eye,
   EyeOff,
+  Sun,
+  Trash2,
   X,
 } from 'lucide-react'
 
 const NAV_ITEMS = [
-  { id: 'dashboard', label: 'Dashboard', hint: 'SLA health & analytics', icon: BarChart3, badgeKey: 'all' },
+  { id: 'dashboard', label: 'Dashboard', hint: 'SLA health & pie chart', icon: BarChart3, badgeKey: 'all' },
   { id: 'board', label: 'Action Board', hint: 'All workflow stages', icon: LayoutDashboard, badgeKey: 'all' },
   { id: 'urgency', label: 'Urgency Queue', hint: 'Critical → Low priority', icon: Flame, badgeKey: 'urgent' },
   { id: 'refunds', label: 'Refunds & Timers', hint: 'Least time left first', icon: Receipt, badgeKey: 'refunds' },
   { id: 'inquiries', label: 'Inquiries & FAQs', hint: 'Password & account help', icon: HelpCircle, badgeKey: 'inquiries' },
   { id: 'recommendations', label: 'Recommendations', hint: 'Feature ideas & feedback', icon: Lightbulb, badgeKey: 'recommendations' },
   { id: 'spam', label: 'Spam & Security', hint: 'Link & phishing checks', icon: ShieldAlert, badgeKey: 'spam' },
+  { id: 'bin', label: 'Bin / Trash', hint: 'Deleted tickets & restore', icon: Trash2, badgeKey: 'bin' },
 ]
 
 export default function Sidebar({
@@ -30,6 +35,10 @@ export default function Sidebar({
   connected,
   maskPii,
   onToggleMaskPii,
+  darkMode,
+  onToggleDarkMode,
+  userEmail,
+  onLogout,
   mobileOpen,
   onCloseMobile,
 }) {
@@ -107,8 +116,22 @@ export default function Sidebar({
         })}
       </nav>
 
-      {/* Security & Privacy Controls */}
-      <div className="space-y-2.5 border-t border-white/10 px-4 py-4">
+      {/* Security, Theme & Account Controls */}
+      <div className="space-y-2 border-t border-white/10 px-4 py-4">
+        <button
+          type="button"
+          onClick={onToggleDarkMode}
+          className="flex w-full items-center justify-between rounded-[7px] border border-white/15 bg-[#52262B]/60 px-3 py-2 text-xs font-semibold text-[#F8F1E9] transition hover:bg-[#52262B]"
+        >
+          <span className="flex items-center gap-2">
+            {darkMode ? <Sun className="h-3.5 w-3.5 text-[#C6B39A]" /> : <Moon className="h-3.5 w-3.5 text-[#C6B39A]" />}
+            <span>{darkMode ? 'Light Mode' : 'Dark Mode'}</span>
+          </span>
+          <span className="text-[10px] uppercase tracking-wider text-[#C6B39A]">
+            {darkMode ? 'ON' : 'OFF'}
+          </span>
+        </button>
+
         <button
           type="button"
           onClick={onToggleMaskPii}
@@ -134,10 +157,19 @@ export default function Sidebar({
           <div className="mt-2 flex items-center gap-1.5 text-[10px] font-semibold">
             <Lock className="h-3 w-3 text-[#C6B39A]" />
             <span className={connected ? 'text-[#A9CCB4]' : 'text-red-300'}>
-              {connected ? 'Backend Connected' : 'Backend Offline'}
+              {connected ? 'DB: triage.db Connected' : 'Backend Offline'}
             </span>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={onLogout}
+          className="flex w-full items-center justify-between rounded-[7px] border border-white/15 bg-black/20 px-3 py-1.5 text-[11px] font-semibold text-[#E5D8CC] transition hover:bg-[#52262B]"
+        >
+          <span className="truncate">{userEmail || 'admin@correspond.io'}</span>
+          <LogOut className="h-3.5 w-3.5 shrink-0 text-[#C6B39A]" />
+        </button>
       </div>
     </div>
   )

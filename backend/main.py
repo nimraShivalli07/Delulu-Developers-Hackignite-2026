@@ -227,7 +227,7 @@ def list_tickets(
     db: Session = Depends(get_db),
 ):
     """Return tickets sorted by urgency and SLA breach risk, including messages and remaining SLA seconds."""
-    query = db.query(Ticket)
+    query = db.query(Ticket).filter(Ticket.is_deleted == False)  # noqa: E712
     if status:
         query = query.filter(Ticket.status == status)
     if category:
@@ -289,10 +289,41 @@ def update_ticket(
     return serialize_ticket(ticket)
 
 
+@app.get("/api/bin", response_model=List[TicketOut])
+def list_bin_tickets(db: Session = Depends(get_db)):
+    """Return soft-deleted tickets in the Bin."""
+    tickets = db.query(Ticket).filter(Ticket.is_deleted == True).all()  # noqa: E712
+    now = datetime.now(timezone.utc)
+    return [serialize_ticket(t, now=now) for t in tickets]
+
+
+@app.delete("/api/tickets/{ticket_id}")
+def move_ticket_to_bin(ticket_id: int, db: Session = Depends(get_db)):
+    """Soft-delete a ticket by moving it to the Bin."""
+    ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
+    if ticket is None:
+        raise HTTPException(status_code=404, detail=f"Ticket {ticket_id} not found")
+    ticket.is_deleted = True
+    db.commit()
+    return {"status": "moved_to_bin", "id": ticket_id}
+
+
+@app.post("/api/tickets/{ticket_id}/restore", response_model=TicketOut)
+def restore_ticket_from_bin(ticket_id: int, db: Session = Depends(get_db)):
+    """Restore a soft-deleted ticket from the Bin."""
+    ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
+    if ticket is None:
+        raise HTTPException(status_code=404, detail=f"Ticket {ticket_id} not found")
+    ticket.is_deleted = False
+    db.commit()
+    db.refresh(ticket)
+    return serialize_ticket(ticket)
+
+
 @app.get("/api/stats", response_model=StatsResponse)
 def get_stats(db: Session = Depends(get_db)):
     """Return aggregate ticket and message counts by status, category, urgency, escalation, and SLA breach."""
-    tickets = db.query(Ticket).all()
+    tickets = db.query(Ticket).filter(Ticket.is_deleted == False).all()  # noqa: E712
     messages = db.query(Message).all()
 
     by_status: Dict[str, int] = {
