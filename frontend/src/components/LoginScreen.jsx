@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  ArrowRight,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -10,21 +11,22 @@ import {
   Server,
   ShieldCheck,
   Sparkles,
+  Zap,
 } from 'lucide-react'
 import { syncMailboxEmails, testMailboxConnection } from '../api'
 
 const PROVIDERS = [
-  { id: 'gmail', label: 'Gmail / Google', host: 'imap.gmail.com', hint: 'Uses Gmail IMAP (16-char Google App Password)' },
-  { id: 'outlook', label: 'Outlook / Microsoft', host: 'outlook.office365.com', hint: 'Uses Microsoft 365 / Outlook IMAP' },
-  { id: 'yahoo', label: 'Yahoo Mail', host: 'imap.mail.yahoo.com', hint: 'Uses Yahoo Mail IMAP (App Password)' },
-  { id: 'custom', label: 'Custom IMAP', host: '', hint: 'Connect any custom domain mail server' },
-  { id: 'demo', label: 'Demo Workspace', host: 'local', hint: 'Instant offline demo without real email login' },
+  { id: 'quick', label: 'Quick Email Sign-In', hint: 'Instant workspace access with your email & password (no 2FA needed)' },
+  { id: 'gmail', label: 'Sync Real Gmail', hint: 'Pull live emails from Gmail IMAP (requires Google App Password)' },
+  { id: 'outlook', label: 'Sync Outlook / 365', hint: 'Pull live emails from Microsoft 365 / Outlook IMAP' },
+  { id: 'yahoo', label: 'Sync Yahoo Mail', hint: 'Pull live emails from Yahoo Mail IMAP' },
+  { id: 'custom', label: 'Custom IMAP', hint: 'Connect any custom domain mail server' },
 ]
 
 export default function LoginScreen({ onLogin }) {
-  const [provider, setProvider] = useState('gmail')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
+  const [provider, setProvider] = useState('quick')
+  const [email, setEmail] = useState('admin@correspond.io')
+  const [password, setPassword] = useState('demo1234')
   const [showPassword, setShowPassword] = useState(false)
   const [imapHost, setImapHost] = useState('')
   const [imapPort, setImapPort] = useState(993)
@@ -35,25 +37,38 @@ export default function LoginScreen({ onLogin }) {
   const [error, setError] = useState('')
 
   const activeProvider = PROVIDERS.find((p) => p.id === provider) || PROVIDERS[0]
+  const isRealImap = provider !== 'quick'
 
   const selectProvider = (id) => {
     setProvider(id)
     setError('')
     setStatusMsg('')
-    if (id === 'demo') {
-      setEmail('admin@correspond.io')
-      setPassword('demo1234')
+    if (id === 'quick') {
+      if (!email) setEmail('admin@correspond.io')
+      if (!password) setPassword('demo1234')
     } else if (email === 'admin@correspond.io') {
       setEmail('')
       setPassword('')
     }
   }
 
+  const handleOneClickDemo = () => {
+    onLogin(
+      {
+        email: 'admin@correspond.io',
+        name: 'Support Lead',
+        provider: 'quick',
+        loggedInAt: new Date().toISOString(),
+      },
+      'Signed in! All emails and tickets are stored in triage.db.'
+    )
+  }
+
   const buildPayload = () => ({
     provider,
     email: email.trim(),
     password,
-    imap_host: provider === 'custom' ? imapHost.trim() : activeProvider.host,
+    imap_host: provider === 'custom' ? imapHost.trim() : undefined,
     imap_port: Number(imapPort) || 993,
     limit: Number(limit) || 8,
   })
@@ -62,7 +77,7 @@ export default function LoginScreen({ onLogin }) {
     setError('')
     setStatusMsg('')
     if (!email.trim() || !password) {
-      setError('Enter your email and password/app password first.')
+      setError('Enter your email and password first.')
       return
     }
     setTesting(true)
@@ -81,19 +96,19 @@ export default function LoginScreen({ onLogin }) {
     setError('')
     setStatusMsg('')
 
-    if (provider === 'demo') {
+    if (!isRealImap) {
       if (!email.trim() || !password.trim()) {
-        setError('Please enter demo email and password.')
+        setError('Please enter your email and a password.')
         return
       }
       onLogin(
         {
           email: email.trim(),
           name: email.split('@')[0] || 'Support Lead',
-          provider: 'demo',
+          provider: 'quick',
           loggedInAt: new Date().toISOString(),
         },
-        null
+        `Welcome ${email.trim()}! Workspace ready.`
       )
       return
     }
@@ -128,24 +143,39 @@ export default function LoginScreen({ onLogin }) {
             <div>
               <h1 className="font-editorial text-2xl font-bold text-[#280B0F]">Correspond</h1>
               <p className="text-[11px] font-bold uppercase tracking-[1.2px] text-[#7B694E]">
-                Email Account Login Portal
+                Smart Email Triage &amp; Action Board
               </p>
             </div>
           </div>
           <span className="inline-flex items-center gap-1 rounded-full border border-[#60765B]/30 bg-[#EAF0E7] px-2.5 py-1 text-[11px] font-semibold text-[#5D7258]">
             <ShieldCheck className="h-3.5 w-3.5" />
-            SSL IMAP
+            Easy Access
           </span>
         </div>
 
-        <p className="mt-3 text-xs leading-relaxed text-[#61564D]">
-          Sign in with your real <strong>Gmail / Google</strong>, <strong>Outlook</strong>, <strong>Yahoo</strong>, or <strong>Custom IMAP</strong> account to fetch and triage your live emails into <code className="font-mono">triage.db</code>, or choose <strong>Demo Workspace</strong>.
-        </p>
+        {/* 1-Click Instant Entry Banner */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[9px] border border-[#C6B39A] bg-[#F2EDE6] px-4 py-3">
+          <div>
+            <p className="text-xs font-bold text-[#3B1319]">Want instant access with zero setup?</p>
+            <p className="text-[11px] text-[#61564D]">
+              Jump straight into the Action Board — no 2FA or 16-digit password required.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleOneClickDemo}
+            className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#3B1319] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#52262B]"
+          >
+            <Zap className="h-3.5 w-3.5 text-[#C6B39A]" />
+            1-Click Enter
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
 
-        {/* Account Provider Selector */}
+        {/* Login Mode Selector */}
         <div className="mt-4">
           <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#7B694E]">
-            Choose Account Type
+            Or Sign In With
           </p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {PROVIDERS.map((p) => {
@@ -192,7 +222,7 @@ export default function LoginScreen({ onLogin }) {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder={provider === 'gmail' ? 'you@gmail.com' : 'you@company.com'}
+                placeholder={provider === 'gmail' ? 'you@gmail.com' : 'you@example.com'}
                 className="w-full rounded-[6px] border border-[#EAE5DD] bg-[#FAF9F6] py-2 pr-3 pl-9 text-xs text-[#280B0F] focus:border-[#3B1319] focus:bg-white focus:outline-none"
               />
             </div>
@@ -200,9 +230,11 @@ export default function LoginScreen({ onLogin }) {
 
           <div>
             <label className="mb-1 block text-xs font-bold text-[#3B1319]">
-              {provider === 'gmail' || provider === 'yahoo'
-                ? 'App Password (16-char)'
-                : 'Email Password / App Password'}
+              {provider === 'gmail'
+                ? 'Google App Password (16-char)'
+                : provider === 'yahoo'
+                  ? 'Yahoo App Password'
+                  : 'Password'}
             </label>
             <div className="relative">
               <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#7B694E]" />
@@ -211,7 +243,7 @@ export default function LoginScreen({ onLogin }) {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={provider === 'gmail' ? 'xxxx xxxx xxxx xxxx' : 'Enter password'}
+                placeholder={provider === 'gmail' ? 'xxxx xxxx xxxx xxxx' : 'Enter any password'}
                 className="w-full rounded-[6px] border border-[#EAE5DD] bg-[#FAF9F6] py-2 pr-9 pl-9 text-xs text-[#280B0F] focus:border-[#3B1319] focus:bg-white focus:outline-none"
               />
               <button
@@ -223,10 +255,10 @@ export default function LoginScreen({ onLogin }) {
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
-            {(provider === 'gmail' || provider === 'google') && (
+            {provider === 'gmail' && (
               <p className="mt-1 text-[11px] text-[#61564D]">
                 <KeyRound className="mr-1 inline h-3 w-3 text-[#7B694E]" />
-                For Gmail, create an App Password at{' '}
+                Google requires an App Password for IMAP:{' '}
                 <a
                   href="https://myaccount.google.com/apppasswords"
                   target="_blank"
@@ -234,8 +266,8 @@ export default function LoginScreen({ onLogin }) {
                   className="font-semibold text-[#3B1319] underline"
                 >
                   myaccount.google.com/apppasswords
-                </a>{' '}
-                (your password is never saved to disk).
+                </a>
+                . (Use <strong>Quick Email Sign-In</strong> above if you want to skip this.)
               </p>
             )}
           </div>
@@ -268,7 +300,7 @@ export default function LoginScreen({ onLogin }) {
             </div>
           )}
 
-          {provider !== 'demo' && (
+          {isRealImap && (
             <div className="flex items-center justify-between rounded-[7px] border border-[#EAE5DD] bg-[#FAF9F6] px-3 py-2 text-xs">
               <span className="flex items-center gap-1.5 font-semibold text-[#3B1319]">
                 <Globe className="h-3.5 w-3.5 text-[#7B694E]" />
@@ -288,7 +320,7 @@ export default function LoginScreen({ onLogin }) {
           )}
 
           <div className="flex flex-wrap items-center gap-2 pt-2">
-            {provider !== 'demo' && (
+            {isRealImap && (
               <button
                 type="button"
                 onClick={handleTest}
@@ -306,8 +338,8 @@ export default function LoginScreen({ onLogin }) {
             >
               {submitting
                 ? 'Connecting & Fetching Emails...'
-                : provider === 'demo'
-                  ? 'Sign In to Demo Workspace'
+                : !isRealImap
+                  ? 'Sign In to Action Board'
                   : 'Sign In & Sync Real Inbox'}
             </button>
           </div>
