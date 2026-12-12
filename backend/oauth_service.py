@@ -4,10 +4,12 @@ import os
 import secrets
 from datetime import datetime, timedelta, timezone
 from email.utils import parseaddr, parsedate_to_datetime
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlencode
 
 import requests
+from dotenv import load_dotenv
 from sqlalchemy.orm import Session
 
 from database import EmailAccount, OAuthState, Ticket, User
@@ -34,7 +36,8 @@ LEAST_PRIVILEGE_SCOPES = [
 
 
 def get_google_oauth_config() -> Dict[str, str]:
-    """Read Google OAuth settings strictly from environment variables."""
+    """Read Google OAuth settings strictly from environment variables (reloading backend/.env)."""
+    load_dotenv(Path(__file__).resolve().parent / ".env", override=True)
     redirect_uri = (
         os.getenv("GOOGLE_REDIRECT_URI", "").strip()
         or os.getenv("REDIRECT_URI", "http://localhost:8000/api/auth/google/callback").strip()

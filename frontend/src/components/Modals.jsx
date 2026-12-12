@@ -423,8 +423,6 @@ export function ConnectMailboxModal({ open, onClose, defaultEmail, connectedAcco
   const [email, setEmail] = useState(defaultEmail || '')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [imapHost, setImapHost] = useState('')
-  const [imapPort, setImapPort] = useState(993)
   const [limit, setLimit] = useState(25)
   const [testing, setTesting] = useState(false)
   const [syncing, setSyncing] = useState(false)
@@ -449,8 +447,6 @@ export function ConnectMailboxModal({ open, onClose, defaultEmail, connectedAcco
     provider,
     email: email.trim(),
     password,
-    imap_host: provider === 'custom' ? imapHost.trim() : undefined,
-    imap_port: Number(imapPort) || 993,
     limit: Number(limit) || 8,
   })
 
@@ -502,8 +498,8 @@ export function ConnectMailboxModal({ open, onClose, defaultEmail, connectedAcco
 
   return (
     <ModalShell
-      title="Connect & Sync Real Email"
-      subtitle="Google OAuth 2.0 (PKCE) for Gmail, or App-Password IMAP fallback"
+      title="Connect Email Account"
+      subtitle="Connect your inbox to sync incoming messages"
       icon={Mail}
       onClose={onClose}
     >
@@ -522,10 +518,10 @@ export function ConnectMailboxModal({ open, onClose, defaultEmail, connectedAcco
 
         <div className="grid grid-cols-2 gap-2">
           {[
-            ['gmail_oauth', 'Gmail (OAuth 2.0)'],
-            ['outlook', 'Outlook (IMAP)'],
-            ['yahoo', 'Yahoo (IMAP)'],
-            ['custom', 'Custom IMAP'],
+            ['gmail_oauth', 'Gmail'],
+            ['outlook', 'Outlook'],
+            ['yahoo', 'Yahoo'],
+            ['custom', 'Other Email'],
           ].map(([id, label]) => (
             <button
               key={id}
@@ -550,7 +546,7 @@ export function ConnectMailboxModal({ open, onClose, defaultEmail, connectedAcco
           <div className="space-y-3 rounded-[8px] border border-[#EAE5DD] bg-[#FAF9F6] p-4">
             <div className="flex items-center gap-2 text-xs font-bold text-[#3B1319]">
               <ShieldCheck className="h-4 w-4 text-[#60765B]" />
-              <span>Least-privilege scope: gmail.readonly (no password required)</span>
+              <span>Read-only inbox access — no password needed</span>
             </div>
             {hasGmailOAuth ? (
               <div className="space-y-2.5">
@@ -584,21 +580,21 @@ export function ConnectMailboxModal({ open, onClose, defaultEmail, connectedAcco
               <div className="space-y-2.5">
                 <p className="text-xs text-[#61564D]">
                   {oauthConfigured
-                    ? 'Authorize read-only Gmail access via Google OAuth 2.0 + PKCE. Tokens are encrypted at rest with AES-256-GCM.'
-                    : 'Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in backend/.env to enable Google OAuth 2.0.'}
+                    ? 'Sign in securely with Google to sync your latest inbox messages.'
+                    : 'Google Sign-In needs to be enabled in Google Cloud Console first.'}
                 </p>
                 <button
                   type="button"
                   onClick={() => {
                     if (!oauthConfigured) {
-                      setError('Google OAuth is not configured yet in backend/.env.')
+                      setError('Google Sign-In is not configured yet.')
                       return
                     }
                     window.location.href = GOOGLE_OAUTH_CONNECT_URL
                   }}
                   className="w-full rounded-[6px] bg-[#3B1319] px-4 py-2 text-xs font-semibold text-white hover:bg-[#52262B]"
                 >
-                  Authorize Gmail via Google OAuth 2.0
+                  Connect with Google
                 </button>
               </div>
             )}
@@ -607,7 +603,7 @@ export function ConnectMailboxModal({ open, onClose, defaultEmail, connectedAcco
           <form onSubmit={handleSync} className="space-y-3">
             <div className="flex items-start gap-2 rounded-[6px] border border-[#B77A42]/35 bg-[#F8EBDD] px-3 py-2 text-[11px] text-[#965F2F]">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>Use a dedicated App Password—never your primary email password.</span>
+              <span>Use an App Password if your email provider has 2-Step Verification enabled.</span>
             </div>
 
             <input
@@ -625,7 +621,7 @@ export function ConnectMailboxModal({ open, onClose, defaultEmail, connectedAcco
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Dedicated App Password"
+                placeholder="Password"
                 className="w-full rounded-lg border border-[#EAE5DD] bg-[#FAF9F6] py-2 pr-9 pl-3 text-xs"
               />
               <button
@@ -637,25 +633,6 @@ export function ConnectMailboxModal({ open, onClose, defaultEmail, connectedAcco
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
-
-            {provider === 'custom' && (
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  type="text"
-                  required
-                  value={imapHost}
-                  onChange={(e) => setImapHost(e.target.value)}
-                  placeholder="imap.domain.com"
-                  className="col-span-2 rounded-lg border border-[#EAE5DD] bg-[#FAF9F6] px-3 py-2 text-xs"
-                />
-                <input
-                  type="number"
-                  value={imapPort}
-                  onChange={(e) => setImapPort(e.target.value)}
-                  className="rounded-lg border border-[#EAE5DD] bg-[#FAF9F6] px-3 py-2 text-xs"
-                />
-              </div>
-            )}
 
             <div className="flex items-center justify-between text-xs text-[#61564D]">
               <span>Latest emails to fetch:</span>

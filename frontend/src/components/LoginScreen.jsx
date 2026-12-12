@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Eye, EyeOff, KeyRound, Lock, Mail, Server, ShieldCheck, Sparkles, X } from 'lucide-react'
+import { Eye, EyeOff, Lock, Mail, ShieldCheck, Sparkles, X } from 'lucide-react'
 import {
   GOOGLE_OAUTH_LOGIN_URL,
   fetchGoogleOAuthStatus,
@@ -15,9 +15,6 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [showCustomImap, setShowCustomImap] = useState(false)
-  const [imapHost, setImapHost] = useState('')
-  const [imapPort, setImapPort] = useState(993)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(initialError)
 
@@ -39,12 +36,12 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
     window.location.href = GOOGLE_OAUTH_LOGIN_URL
   }
 
-  const handleImapSignIn = async (e) => {
+  const handleSignIn = async (e) => {
     e.preventDefault()
     setError('')
     const trimmed = email.trim()
     if (!trimmed || !password) {
-      setError('Please enter both your email address and password/App Password.')
+      setError('Please enter both your email address and password.')
       return
     }
 
@@ -53,21 +50,16 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
       const user = await imapLogin({
         email: trimmed,
         password,
-        imap_host: showCustomImap && imapHost.trim() ? imapHost.trim() : undefined,
-        imap_port: Number(imapPort) || 993,
         limit: 25,
       })
       const syncedCount = user.initial_sync?.processed ?? 0
       const createdCount = user.initial_sync?.created_tickets ?? 0
       onLogin(
         user,
-        `Verified ${user.email} & synced ${syncedCount} inbox email(s) (${createdCount} ticket(s) created).`
+        `Signed in as ${user.email} & synced ${syncedCount} inbox email(s) (${createdCount} ticket(s) created).`
       )
     } catch (err) {
-      setError(
-        err.message ||
-          'Invalid email or password. If using Gmail, generate a 16-character Google App Password instead of your normal password.'
-      )
+      setError(err.message || 'Invalid email or password.')
     } finally {
       setSubmitting(false)
     }
@@ -91,12 +83,12 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
           </div>
           <span className="inline-flex items-center gap-1 rounded-full border border-[#60765B]/30 bg-[#EAF0E7] px-2.5 py-0.5 text-[10px] font-bold text-[#5D7258]">
             <ShieldCheck className="h-3 w-3" />
-            TLS Verified
+            Secure Sign-In
           </span>
         </div>
 
         <p className="mt-3 text-xs text-[#61564D]">
-          Sign in with Google or verify your real Email + App Password over encrypted IMAP (port 993) to sync your live inbox.
+          Sign in to access your inbox and manage priority messages.
         </p>
 
         {error && (
@@ -105,7 +97,7 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
           </div>
         )}
 
-        {/* Option 1: Continue with Google */}
+        {/* Continue with Google */}
         <button
           type="button"
           onClick={handleGoogleLogin}
@@ -135,12 +127,12 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
         {/* Divider */}
         <div className="my-4 flex items-center gap-3">
           <div className="h-px flex-1 bg-[#EAE5DD]" />
-          <span className="text-[11px] font-medium text-[#766D62]">or sign in with Email + App Password</span>
+          <span className="text-[11px] font-medium text-[#766D62]">or sign in with email</span>
           <div className="h-px flex-1 bg-[#EAE5DD]" />
         </div>
 
-        {/* Option 2: Real Verified IMAP Login */}
-        <form onSubmit={handleImapSignIn} className="space-y-3">
+        {/* Email + Password Sign-In */}
+        <form onSubmit={handleSignIn} className="space-y-3">
           <div>
             <label className="mb-1 block text-xs font-bold text-[#3B1319]">Email Address</label>
             <div className="relative">
@@ -150,16 +142,14 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@gmail.com or you@outlook.com"
+                placeholder="you@example.com"
                 className="w-full rounded-[6px] border border-[#EAE5DD] bg-[#FAF9F6] py-2 pr-3 pl-9 text-xs text-[#280B0F] focus:border-[#3B1319] focus:bg-white focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold text-[#3B1319]">
-              App Password / Email Password
-            </label>
+            <label className="mb-1 block text-xs font-bold text-[#3B1319]">Password</label>
             <div className="relative">
               <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#7B694E]" />
               <input
@@ -167,7 +157,7 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="16-char App Password (Gmail / Outlook / Yahoo)"
+                placeholder="Enter your password"
                 className="w-full rounded-[6px] border border-[#EAE5DD] bg-[#FAF9F6] py-2 pr-9 pl-9 text-xs text-[#280B0F] focus:border-[#3B1319] focus:bg-white focus:outline-none"
               />
               <button
@@ -179,56 +169,14 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
-            <p className="mt-1 text-[11px] text-[#61564D]">
-              <KeyRound className="mr-1 inline h-3 w-3 text-[#7B694E]" />
-              Gmail requires a 16-char{' '}
-              <a
-                href="https://myaccount.google.com/apppasswords"
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold text-[#3B1319] underline"
-              >
-                Google App Password
-              </a>
-              .
-            </p>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setShowCustomImap((prev) => !prev)}
-            className="text-[11px] font-semibold text-[#7B694E] hover:text-[#3B1319] hover:underline"
-          >
-            {showCustomImap ? 'Hide custom IMAP server' : 'Using a custom domain email? Set IMAP host'}
-          </button>
-
-          {showCustomImap && (
-            <div className="grid grid-cols-3 gap-2">
-              <div className="relative col-span-2">
-                <Server className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#7B694E]" />
-                <input
-                  type="text"
-                  value={imapHost}
-                  onChange={(e) => setImapHost(e.target.value)}
-                  placeholder="imap.yourdomain.com"
-                  className="w-full rounded-[6px] border border-[#EAE5DD] bg-[#FAF9F6] py-1.5 pr-2.5 pl-8 text-xs"
-                />
-              </div>
-              <input
-                type="number"
-                value={imapPort}
-                onChange={(e) => setImapPort(e.target.value)}
-                className="rounded-[6px] border border-[#EAE5DD] bg-[#FAF9F6] px-2.5 py-1.5 text-xs"
-              />
-            </div>
-          )}
 
           <button
             type="submit"
             disabled={submitting}
             className="w-full rounded-[6px] bg-[#3B1319] py-2.5 text-xs font-semibold text-white transition hover:bg-[#52262B] disabled:opacity-50"
           >
-            {submitting ? 'Verifying Credentials & Syncing Inbox...' : 'Verify & Sign In'}
+            {submitting ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
       </div>
@@ -239,7 +187,7 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
           <div className="w-full max-w-md rounded-[12px] border border-[#EAE5DD] bg-white p-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#EAE5DD] pb-3">
               <h2 className="font-editorial text-base font-bold text-[#280B0F]">
-                Google OAuth Setup Guide
+                Google Sign-In Setup
               </h2>
               <button
                 type="button"
@@ -251,11 +199,13 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
             </div>
             <div className="mt-3 space-y-2.5 text-xs text-[#61564D]">
               <p>
-                Add your Google Cloud OAuth credentials in <code className="font-mono text-[#280B0F]">backend/.env</code> to activate 1-click Google Sign-In:
+                Enable Google Sign-In in Google Cloud Console and add your credentials in{' '}
+                <code className="font-mono text-[#280B0F]">backend/.env</code>:
               </p>
               <ol className="list-inside list-decimal space-y-1.5">
                 <li>
-                  Open Google Cloud Console → <strong>APIs &amp; Services → Credentials</strong> → Create <strong>OAuth client ID (Web application)</strong>.
+                  Open Google Cloud Console → <strong>APIs &amp; Services → Credentials</strong> →{' '}
+                  <strong>OAuth client ID (Web application)</strong>.
                 </li>
                 <li>
                   Add Authorized Redirect URI:{' '}
@@ -264,7 +214,9 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
                   </code>
                 </li>
                 <li>
-                  Set <code className="font-mono">GOOGLE_CLIENT_ID</code> and <code className="font-mono">GOOGLE_CLIENT_SECRET</code> in <code className="font-mono">backend/.env</code> and restart FastAPI.
+                  Set <code className="font-mono">GOOGLE_CLIENT_ID</code> and{' '}
+                  <code className="font-mono">GOOGLE_CLIENT_SECRET</code> in{' '}
+                  <code className="font-mono">backend/.env</code>.
                 </li>
               </ol>
             </div>
