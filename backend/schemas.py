@@ -15,6 +15,7 @@ class EmailIngestRequest(BaseModel):
     subject: str = Field(..., min_length=1)
     body: str = Field(..., min_length=1)
     received_at: Optional[str] = None
+    initial_status: Optional[StatusType] = None
 
 
 class TriageResult(BaseModel):

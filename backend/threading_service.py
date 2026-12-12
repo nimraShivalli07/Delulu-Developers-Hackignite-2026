@@ -324,7 +324,7 @@ def process_inbound_email(
         if resolved_ref_id
         else f"subj:{sender_email}:{normalize_subject(subject)[:80]}"
     )
-    initial_status = "New" if triage.category == "Spam" else "Draft Ready"
+    initial_status = payload.initial_status or ("New" if triage.category == "Spam" else "Draft Ready")
 
     ticket = Ticket(
         thread_key=thread_key,

@@ -41,7 +41,7 @@ def build_sample_emails() -> List[EmailIngestRequest]:
             ),
             received_at=ago(hours=7, minutes=42),
         ),
-        # 3. Medium Bug Report
+        # 3. Medium Bug Report (Ticket Created)
         EmailIngestRequest(
             sender_email="marcus.chen@pixelcraft.dev",
             sender_name="Marcus Chen",
@@ -51,6 +51,7 @@ def build_sample_emails() -> List[EmailIngestRequest]:
                 "freezes and crashes with an uncaught exception. Account ID is ACC-3318. Chrome works fine."
             ),
             received_at=ago(hours=1, minutes=15),
+            initial_status="Ticket Created",
         ),
         # 4. Refund Request #1 (Original)
         EmailIngestRequest(
@@ -98,7 +99,7 @@ def build_sample_emails() -> List[EmailIngestRequest]:
             ),
             received_at=ago(minutes=20),
         ),
-        # 8. General Inquiry #1
+        # 8. General Inquiry #1 (Resolved)
         EmailIngestRequest(
             sender_email="sophia.patel@brightedu.org",
             sender_name="Sophia Patel",
@@ -109,8 +110,9 @@ def build_sample_emails() -> List[EmailIngestRequest]:
                 "compliance overview?"
             ),
             received_at=ago(hours=5, minutes=0),
+            initial_status="Resolved",
         ),
-        # 9. Recommendations & Product Feedback
+        # 9. Recommendations & Product Feedback (Ticket Created)
         EmailIngestRequest(
             sender_email="liam.oconnor@verdehq.com",
             sender_name="Liam O'Connor",
@@ -120,8 +122,9 @@ def build_sample_emails() -> List[EmailIngestRequest]:
                 "webhook alerts when a ticket approaches its SLA deadline, plus a dark mode option."
             ),
             received_at=ago(minutes=45),
+            initial_status="Ticket Created",
         ),
-        # 10. General Inquiry (Password / Account Help)
+        # 10. General Inquiry (Password / Account Help - Resolved)
         EmailIngestRequest(
             sender_email="neha.kulkarni@acmehealth.org",
             sender_name="Neha Kulkarni",
@@ -131,6 +134,7 @@ def build_sample_emails() -> List[EmailIngestRequest]:
                 "turn on two-factor authentication for my team profile?"
             ),
             received_at=ago(hours=1, minutes=30),
+            initial_status="Resolved",
         ),
         # 11. Spam
         EmailIngestRequest(
