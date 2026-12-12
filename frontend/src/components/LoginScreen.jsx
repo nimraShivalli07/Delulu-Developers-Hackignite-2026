@@ -22,9 +22,10 @@ import {
 } from '../api'
 
 const MODES = [
-  { id: 'google', label: 'Google OAuth 2.0', hint: 'Recommended: PKCE sign-in with least-privilege gmail.readonly scope' },
-  { id: 'quick', label: 'Quick Demo Access', hint: 'Instant HttpOnly cookie session — zero password setup needed' },
-  { id: 'outlook', label: 'Outlook / 365 (IMAP)', hint: 'Encrypted App-Password fallback for non-Gmail providers' },
+  { id: 'quick', label: 'Quick Email Sign-In', hint: 'Enter any email address to enter & test immediately (no 2FA needed)' },
+  { id: 'google', label: 'Google OAuth 2.0', hint: 'Official "Continue with Google" flow (requires GOOGLE_CLIENT_ID in .env)' },
+  { id: 'gmail', label: 'Gmail (App Password)', hint: 'Direct SSL IMAP sync using a 16-char Google App Password' },
+  { id: 'outlook', label: 'Outlook / 365 (IMAP)', hint: 'Encrypted App-Password fallback for Outlook / Microsoft 365' },
   { id: 'yahoo', label: 'Yahoo Mail (IMAP)', hint: 'Encrypted App-Password fallback for Yahoo Mail' },
   { id: 'custom', label: 'Custom IMAP', hint: 'Connect any custom domain IMAP server over SSL' },
 ]
@@ -54,7 +55,7 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
   }, [initialError])
 
   const activeMode = MODES.find((m) => m.id === mode) || MODES[0]
-  const isImapMode = mode === 'outlook' || mode === 'yahoo' || mode === 'custom'
+  const isImapMode = mode === 'gmail' || mode === 'outlook' || mode === 'yahoo' || mode === 'custom'
 
   const selectMode = (id) => {
     setMode(id)
