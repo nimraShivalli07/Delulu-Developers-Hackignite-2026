@@ -19,6 +19,7 @@ import { PasteEmailModal, SlaSettingsModal, UploadFileModal } from './components
 import QueueDeskView from './components/QueueDeskView'
 import Sidebar from './components/Sidebar'
 import TicketDetailDrawer from './components/TicketDetailDrawer'
+import { exportTicketsCsv } from './utils'
 
 export default function App() {
   const [tickets, setTickets] = useState([])
@@ -107,6 +108,25 @@ export default function App() {
       setNowMs(Date.now())
     }, 1000)
     return () => clearInterval(tick)
+  }, [])
+
+  // Keyboard shortcuts: '/' focuses search, 'Escape' closes drawer or modals
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const tag = document.activeElement?.tagName
+      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
+      if (e.key === '/' && !isTyping) {
+        e.preventDefault()
+        document.getElementById('board-search-input')?.focus()
+      } else if (e.key === 'Escape') {
+        setSelectedTicketId(null)
+        setPasteOpen(false)
+        setUploadOpen(false)
+        setSlaOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
   const elapsedSeconds = Math.max(0, Math.floor((nowMs - fetchedAtMs) / 1000))
@@ -310,6 +330,10 @@ export default function App() {
             setSelectedCategory('All')
             setSelectedUrgency('All')
             setSortBy('priority')
+          }}
+          onExportCsv={() => {
+            exportTicketsCsv(filteredTickets)
+            showToast(`Exported ${filteredTickets.length} ticket(s) to CSV`)
           }}
         />
 

@@ -229,3 +229,48 @@ export function downloadSampleCsv() {
   document.body.removeChild(link)
   URL.revokeObjectURL(url)
 }
+
+export function exportTicketsCsv(tickets) {
+  const headers = [
+    'ID',
+    'Status',
+    'Urgency',
+    'Category',
+    'Confidence',
+    'Sentiment',
+    'Sender Name',
+    'Sender Email',
+    'Order/Account ID',
+    'Subject',
+    'Summary',
+    'SLA Hours',
+    'Escalated',
+  ]
+  const rows = tickets.map((t) => [
+    t.id,
+    t.status,
+    t.urgency,
+    t.category,
+    `${Math.round((t.confidence ?? 0) * 100)}%`,
+    t.sentiment,
+    t.sender_name || '',
+    t.sender_email,
+    t.order_or_account_id || '',
+    t.subject,
+    t.summary,
+    t.sla_hours,
+    t.is_escalated ? 'Yes' : 'No',
+  ])
+  const csv = [headers, ...rows]
+    .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
+    .join('\n')
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.setAttribute('download', 'triage_tickets_export.csv')
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}

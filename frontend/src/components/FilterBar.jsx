@@ -1,4 +1,4 @@
-import { ArrowUpDown, LayoutGrid, List, RotateCcw, Search, X } from 'lucide-react'
+import { ArrowUpDown, Download, LayoutGrid, List, RotateCcw, Search, X } from 'lucide-react'
 import { CATEGORIES, URGENCIES } from '../utils'
 
 export default function FilterBar({
@@ -16,6 +16,7 @@ export default function FilterBar({
   showCategoryPills,
   showViewToggle,
   onResetFilters,
+  onExportCsv,
 }) {
   const hasActiveFilters =
     Boolean(searchQuery) || selectedCategory !== 'All' || selectedUrgency !== 'All' || sortBy !== 'priority'
@@ -28,10 +29,11 @@ export default function FilterBar({
           <div className="relative w-full lg:max-w-sm">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#7B694E]" />
             <input
+              id="board-search-input"
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search by sender, order ID, or subject..."
+              placeholder="Search sender, order ID, or subject... (press /)"
               className="w-full rounded-[6px] border border-[#C6B39A]/70 bg-[#FAF9F6] py-2 pr-8 pl-9 text-xs font-medium text-[#280B0F] placeholder:text-[#766D62] focus:border-[#3B1319] focus:bg-white focus:outline-none"
             />
             {searchQuery && (
@@ -160,6 +162,16 @@ export default function FilterBar({
             <span className="rounded-full bg-[#F2EDE6] px-2.5 py-0.5 text-xs font-semibold text-[#3B1319]">
               Showing {totalFiltered} tickets
             </span>
+            {onExportCsv && (
+              <button
+                type="button"
+                onClick={onExportCsv}
+                className="inline-flex items-center gap-1 rounded-[6px] border border-[#EAE5DD] bg-[#FAF9F6] px-2.5 py-1 text-xs font-semibold text-[#3B1319] transition hover:bg-[#F2EDE6]"
+              >
+                <Download className="h-3.5 w-3.5 text-[#7B694E]" />
+                Export CSV
+              </button>
+            )}
           </div>
         </div>
       </div>
