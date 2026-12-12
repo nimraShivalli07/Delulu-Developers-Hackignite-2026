@@ -42,6 +42,7 @@ from security import (
     get_current_user,
     set_session_cookie,
     try_get_user_from_cookie,
+    verify_email_exists_mx,
     write_audit_log,
 )
 from sla_config import (
@@ -191,20 +192,35 @@ def google_oauth_callback(
         return RedirectResponse(url=f"{cfg['frontend_url']}/?{urlencode({'oauth_error': str(exc)})}")
 
 
+@app.post("/api/auth/verify-email")
+def verify_email_endpoint(payload: DemoLoginRequest):
+    """Verify email syntax and real DNS MX records before connecting."""
+    try:
+        info = verify_email_exists_mx(payload.email)
+        return {"valid": True, **info}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.post("/api/auth/demo-login")
 def demo_login(
     payload: DemoLoginRequest,
     response: Response,
     db: Session = Depends(get_db),
 ):
-    """Authenticate a demo/quick-access user and issue an HttpOnly session cookie."""
-    email_norm = payload.email.strip().lower()
+    """Verify email domain (MX) and issue an HttpOnly session cookie."""
+    try:
+        verified = verify_email_exists_mx(payload.email)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    email_norm = verified["email"]
     user = db.query(User).filter(User.email == email_norm).first()
     if user is None:
         user = User(
             email=email_norm,
             name=(payload.name or email_norm.split("@")[0]).strip(),
-            auth_provider="demo",
+            auth_provider=verified["provider"],
             created_at=datetime.now(timezone.utc).isoformat(),
         )
         db.add(user)
@@ -212,7 +228,7 @@ def demo_login(
         db.refresh(user)
 
     set_session_cookie(response, user)
-    write_audit_log(db, user.id, "demo_login", f"Signed in as {user.email}")
+    write_audit_log(db, user.id, "email_login", f"Verified & signed in as {user.email} (MX: {verified['mx_host']})")
     return _serialize_user_session(db, user)
 
 

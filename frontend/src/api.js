@@ -45,6 +45,14 @@ export function demoLogin(payload) {
   })
 }
 
+export function verifyEmailDomain(email) {
+  return request('/api/auth/verify-email', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  })
+}
+
 export function logoutSession() {
   return request('/api/auth/logout', { method: 'POST' })
 }

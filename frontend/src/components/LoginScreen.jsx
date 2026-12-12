@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Eye, EyeOff, Lock, Mail, Sparkles } from 'lucide-react'
+import { CheckCircle2, Eye, EyeOff, Lock, Mail, Sparkles } from 'lucide-react'
 import {
   GOOGLE_OAUTH_LOGIN_URL,
   demoLogin,
   fetchGoogleOAuthStatus,
+  syncMailboxEmails,
+  verifyEmailDomain,
 } from '../api'
 
 export default function LoginScreen({ onLogin, initialError = '' }) {
@@ -11,6 +13,8 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [syncInbox, setSyncInbox] = useState(false)
+  const [verifiedInfo, setVerifiedInfo] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(initialError)
 
@@ -37,20 +41,50 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
   const handleManualEmailLogin = async (e) => {
     e.preventDefault()
     setError('')
+    setVerifiedInfo(null)
+
     const trimmed = email.trim()
     if (!trimmed) {
       setError('Please enter your email address.')
       return
     }
+
     setSubmitting(true)
     try {
+      // 1. Verify the email syntax & real DNS MX record on the backend
+      const mx = await verifyEmailDomain(trimmed)
+      setVerifiedInfo(mx)
+
+      // 2. Sign in with HttpOnly session cookie
       const user = await demoLogin({
-        email: trimmed,
-        name: trimmed.split('@')[0] || 'User',
+        email: mx.email,
+        name: mx.email.split('@')[0] || 'User',
       })
-      onLogin(user, `Signed in as ${user.email}`)
+
+      // 3. If user enabled real inbox sync, pull live emails via detected provider IMAP
+      if (syncInbox) {
+        if (!password) {
+          setError('Enter your App Password to sync your real inbox.')
+          setSubmitting(false)
+          return
+        }
+        const provider = mx.provider === 'custom' ? 'gmail' : mx.provider
+        const syncRes = await syncMailboxEmails({
+          provider,
+          email: mx.email,
+          password,
+          limit: 10,
+        })
+        onLogin(
+          user,
+          `Verified ${mx.email} (${mx.mx_host}) & synced ${syncRes.processed} real email(s)!`
+        )
+        return
+      }
+
+      onLogin(user, `Verified ${mx.email} (${mx.mx_host}) & connected workspace!`)
     } catch (err) {
-      setError(err.message || 'Sign-in failed')
+      setError(err.message || 'Email verification failed')
     } finally {
       setSubmitting(false)
     }
@@ -73,12 +107,21 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
         </div>
 
         <p className="mt-3 text-xs text-[#61564D]">
-          Sign in with Google or enter your email manually to open your workspace.
+          Sign in with Google or enter your email manually (verified via live DNS mail-server check).
         </p>
 
         {error && (
           <div className="mt-3 rounded-[6px] border border-[#8D3A3C]/30 bg-[#F6E5E3] px-3 py-2 text-xs font-semibold text-[#8D3A3C]">
             {error}
+          </div>
+        )}
+
+        {verifiedInfo && !error && (
+          <div className="mt-3 flex items-center gap-2 rounded-[6px] border border-[#60765B]/30 bg-[#EAF0E7] px-3 py-2 text-xs font-semibold text-[#5D7258]">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>
+              Verified mail server: <code className="font-mono">{verifiedInfo.mx_host}</code>
+            </span>
           </div>
         )}
 
@@ -116,7 +159,7 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
           <div className="h-px flex-1 bg-[#EAE5DD]" />
         </div>
 
-        {/* Option 2: Manual Email Entry */}
+        {/* Option 2: Manual Email Entry + Verification */}
         <form onSubmit={handleManualEmailLogin} className="space-y-3">
           <div>
             <label className="mb-1 block text-xs font-bold text-[#3B1319]">Email Address</label>
@@ -126,7 +169,10 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
                 type="email"
                 required
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value)
+                  setVerifiedInfo(null)
+                }}
                 placeholder="you@gmail.com"
                 className="w-full rounded-[6px] border border-[#EAE5DD] bg-[#FAF9F6] py-2 pr-3 pl-9 text-xs text-[#280B0F] focus:border-[#3B1319] focus:bg-white focus:outline-none"
               />
@@ -134,7 +180,9 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold text-[#3B1319]">Password</label>
+            <label className="mb-1 block text-xs font-bold text-[#3B1319]">
+              {syncInbox ? 'App Password (to sync real inbox)' : 'Password'}
+            </label>
             <div className="relative">
               <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#7B694E]" />
               <input
@@ -142,7 +190,7 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password"
+                placeholder={syncInbox ? 'Dedicated App Password' : 'Enter password'}
                 className="w-full rounded-[6px] border border-[#EAE5DD] bg-[#FAF9F6] py-2 pr-9 pl-9 text-xs text-[#280B0F] focus:border-[#3B1319] focus:bg-white focus:outline-none"
               />
               <button
@@ -156,12 +204,22 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
             </div>
           </div>
 
+          <label className="flex cursor-pointer items-center gap-2 text-[11px] font-medium text-[#61564D]">
+            <input
+              type="checkbox"
+              checked={syncInbox}
+              onChange={(e) => setSyncInbox(e.target.checked)}
+              className="rounded border-[#C6B39A] accent-[#3B1319]"
+            />
+            <span>Also sync my real inbox on sign-in (requires App Password)</span>
+          </label>
+
           <button
             type="submit"
             disabled={submitting}
             className="w-full rounded-[6px] bg-[#3B1319] py-2.5 text-xs font-semibold text-white transition hover:bg-[#52262B] disabled:opacity-50"
           >
-            {submitting ? 'Signing in...' : 'Continue with Email'}
+            {submitting ? 'Verifying & Connecting...' : 'Verify & Continue with Email'}
           </button>
         </form>
       </div>
