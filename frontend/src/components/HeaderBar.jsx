@@ -48,10 +48,17 @@ const SECTION_DESCRIPTIONS = {
     title: 'Spam & Security Quarantine',
     subtitle: 'Automated URL, domain, and phishing trigger checks with safe plaintext preview.',
   },
+  bin: {
+    eyebrow: 'RECOVERABLE ARCHIVE',
+    title: 'Bin / Deleted Tickets',
+    subtitle: 'Soft-deleted tickets stored safely in triage.db — restore anytime.',
+  },
 }
 
 export default function HeaderBar({
   activeSection,
+  activeKpi,
+  onSelectKpi,
   stats,
   loadingSample,
   onLoadSample,
@@ -67,22 +74,18 @@ export default function HeaderBar({
   const resolvedCount = stats?.by_status?.Resolved || 0
 
   const statCards = [
-    { label: 'Total Tickets', value: stats?.total_tickets ?? 0, icon: Inbox, warn: false },
-    { label: 'Critical / High', value: criticalHighCount, icon: Flame, warn: false },
-    { label: 'Escalated', value: stats?.escalated ?? 0, icon: TrendingUp, warn: false },
+    { key: 'total', label: 'Total Tickets', value: stats?.total_tickets ?? 0, icon: Inbox, warn: false },
+    { key: 'critical_high', label: 'Critical / High', value: criticalHighCount, icon: Flame, warn: false },
+    { key: 'escalated', label: 'Escalated', value: stats?.escalated ?? 0, icon: TrendingUp, warn: false },
     {
+      key: 'overdue',
       label: 'Overdue SLAs',
       value: stats?.overdue ?? 0,
       icon: AlertTriangle,
       warn: (stats?.overdue ?? 0) > 0,
     },
-    {
-      label: 'Dups Blocked',
-      value: stats?.duplicate_messages_blocked ?? 0,
-      icon: ShieldBan,
-      warn: false,
-    },
-    { label: 'Resolved', value: resolvedCount, icon: CheckCircle2, warn: false },
+    { key: 'duplicates', label: 'Dups Blocked', value: stats?.duplicate_messages_blocked ?? 0, icon: ShieldBan, warn: false },
+    { key: 'resolved', label: 'Resolved', value: resolvedCount, icon: CheckCircle2, warn: false },
   ]
 
   return (
@@ -158,17 +161,25 @@ export default function HeaderBar({
           </div>
         </div>
 
-        {/* 6-Card Live Metrics Strip */}
+        {/* 6-Card Interactive KPI Metrics Strip */}
         <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
           {statCards.map((card) => {
             const Icon = card.icon
+            const isSelected = activeKpi === card.key
             return (
-              <div
-                key={card.label}
-                className={`flex items-center justify-between rounded-[8px] border px-3 py-2.5 ${
+              <button
+                key={card.key}
+                type="button"
+                onClick={() => onSelectKpi(card.key)}
+                aria-pressed={isSelected}
+                className={`flex cursor-pointer items-center justify-between rounded-[8px] border px-3 py-2.5 text-left transition duration-200 hover:-translate-y-0.5 ${
                   card.warn
-                    ? 'border-[#8D3A3C]/30 bg-[#F6E5E3]'
-                    : 'border-[#EAE5DD] bg-white'
+                    ? isSelected
+                      ? 'border-[#8D3A3C] bg-[#F6E5E3] ring-2 ring-[#8D3A3C]/40'
+                      : 'border-[#8D3A3C]/35 bg-[#F6E5E3] hover:border-[#8D3A3C]'
+                    : isSelected
+                      ? 'border-[#3B1319] bg-[#FAF7F2] ring-2 ring-[#3B1319]/25'
+                      : 'border-[#EAE5DD] bg-white hover:border-[#7B694E]'
                 }`}
               >
                 <div>
@@ -187,12 +198,14 @@ export default function HeaderBar({
                   className={`flex h-8 w-8 items-center justify-center rounded-[7px] ${
                     card.warn
                       ? 'bg-[#8D3A3C] text-white'
-                      : 'bg-[#F2EDE6] text-[#3B1319]'
+                      : isSelected
+                        ? 'bg-[#3B1319] text-white'
+                        : 'bg-[#F2EDE6] text-[#3B1319]'
                   }`}
                 >
                   <Icon className="h-4 w-4" />
                 </div>
-              </div>
+              </button>
             )
           })}
         </div>

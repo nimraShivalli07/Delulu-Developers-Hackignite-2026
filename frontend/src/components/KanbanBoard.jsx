@@ -12,6 +12,7 @@ export default function KanbanBoard({
   tickets,
   elapsedSeconds,
   maskPii,
+  highlightResolved,
   onSelectTicket,
   onAdvanceStatus,
   updatingId,
@@ -21,9 +22,11 @@ export default function KanbanBoard({
       <div className="grid h-full min-h-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         {KANBAN_COLUMNS.map((column) => {
           const columnTickets = tickets.filter((t) => t.status === column)
+          const isResolvedHighlighted = column === 'Resolved' && highlightResolved
           return (
             <section
               key={column}
+              id={`kanban-col-${column.toLowerCase().replace(/\s+/g, '-')}`}
               onDragOver={(e) => {
                 e.preventDefault()
                 e.dataTransfer.dropEffect = 'move'
@@ -37,7 +40,11 @@ export default function KanbanBoard({
                   onAdvanceStatus(draggedId, column)
                 }
               }}
-              className="flex h-full min-h-0 flex-col rounded-[10px] border border-[#EAE5DD] bg-[#F2EDE6]/80 p-3 transition"
+              className={`flex h-full min-h-0 flex-col rounded-[10px] border p-3 transition ${
+                isResolvedHighlighted
+                  ? 'border-[#60765B] bg-[#EAF0E7]/85 ring-2 ring-[#60765B]/45'
+                  : 'border-[#EAE5DD] bg-[#F2EDE6]/80'
+              }`}
             >
               <div className="mb-3 flex shrink-0 items-center justify-between px-1">
                 <div className="flex items-center gap-2">

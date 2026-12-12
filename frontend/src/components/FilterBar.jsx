@@ -12,6 +12,7 @@ export default function FilterBar({
   onSortChange,
   duplicatesOnly,
   onToggleDuplicatesOnly,
+  activeKpi,
   viewMode,
   onViewModeChange,
   totalFiltered,
@@ -25,7 +26,8 @@ export default function FilterBar({
     selectedCategory !== 'All' ||
     selectedUrgency !== 'All' ||
     sortBy !== 'least_time' ||
-    duplicatesOnly
+    duplicatesOnly ||
+    (activeKpi && activeKpi !== 'total')
 
   return (
     <div className="shrink-0 px-4 pt-4 sm:px-6">

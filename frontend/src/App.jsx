@@ -71,6 +71,8 @@ export default function App() {
   const [selectedUrgency, setSelectedUrgency] = useState('All')
   const [sortBy, setSortBy] = useState('least_time')
   const [duplicatesOnly, setDuplicatesOnly] = useState(false)
+  const [activeKpi, setActiveKpi] = useState('total')
+  const [highlightResolved, setHighlightResolved] = useState(false)
   const [viewMode, setViewMode] = useState('kanban')
 
   // Selected ticket ID for drawer
@@ -189,6 +191,22 @@ export default function App() {
       if (activeSection === 'spam' && ticket.category !== 'Spam') return false
       if (activeSection === 'urgency' && ticket.status === 'Resolved') return false
 
+      if (activeKpi === 'critical_high' && ticket.urgency !== 'Critical' && ticket.urgency !== 'High') {
+        return false
+      }
+      if (activeKpi === 'escalated' && !ticket.is_escalated) {
+        return false
+      }
+      if (
+        activeKpi === 'overdue' &&
+        (ticket.status === 'Resolved' || ticket.remaining_sla_seconds - elapsedSeconds >= 0)
+      ) {
+        return false
+      }
+      if (activeKpi === 'resolved' && ticket.status !== 'Resolved') {
+        return false
+      }
+
       if (activeSection === 'board' && selectedCategory !== 'All' && ticket.category !== selectedCategory) {
         return false
       }
@@ -228,7 +246,53 @@ export default function App() {
       if (rDiff !== 0) return rDiff
       return a.remaining_sla_seconds - b.remaining_sla_seconds
     })
-  }, [tickets, activeSection, searchQuery, selectedCategory, selectedUrgency, sortBy, duplicatesOnly])
+  }, [tickets, activeSection, activeKpi, elapsedSeconds, searchQuery, selectedCategory, selectedUrgency, sortBy, duplicatesOnly])
+
+  const resetAllFilters = useCallback(() => {
+    setSearchQuery('')
+    setSelectedCategory('All')
+    setSelectedUrgency('All')
+    setSortBy('least_time')
+    setDuplicatesOnly(false)
+    setActiveKpi('total')
+    setHighlightResolved(false)
+  }, [])
+
+  const handleSelectKpi = useCallback(
+    (kpiKey) => {
+      // Toggle off if already active (except 'total')
+      if (kpiKey === 'total' || (kpiKey !== 'total' && activeKpi === kpiKey)) {
+        resetAllFilters()
+        setActiveSection('board')
+        return
+      }
+
+      setSearchQuery('')
+      setSelectedCategory('All')
+      setSelectedUrgency('All')
+      setDuplicatesOnly(false)
+      setHighlightResolved(false)
+      setActiveKpi(kpiKey)
+      setActiveSection('board')
+
+      if (kpiKey === 'overdue') {
+        setSortBy('least_time')
+      } else if (kpiKey === 'duplicates') {
+        setDuplicatesOnly(true)
+      } else if (kpiKey === 'resolved') {
+        setHighlightResolved(true)
+        setTimeout(() => {
+          document.getElementById('kanban-col-resolved')?.scrollIntoView({
+            behavior: 'smooth',
+            inline: 'center',
+            block: 'nearest',
+          })
+        }, 60)
+        setTimeout(() => setHighlightResolved(false), 2000)
+      }
+    },
+    [activeKpi, resetAllFilters]
+  )
 
   const handleLoadSample = async () => {
     setLoadingSample(true)
@@ -362,6 +426,8 @@ export default function App() {
       <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
         <HeaderBar
           activeSection={activeSection}
+          activeKpi={activeKpi}
+          onSelectKpi={handleSelectKpi}
           stats={stats}
           loadingSample={loadingSample}
           onLoadSample={handleLoadSample}
@@ -382,10 +448,7 @@ export default function App() {
             </div>
             <button
               type="button"
-              onClick={() => {
-                setActiveSection('urgency')
-                setSortBy('least_time')
-              }}
+              onClick={() => handleSelectKpi('overdue')}
               className="rounded-[5px] bg-[#8D3A3C] px-2.5 py-1 text-[11px] font-bold text-white transition hover:opacity-90"
             >
               View Overdue First
@@ -404,19 +467,20 @@ export default function App() {
             sortBy={sortBy}
             onSortChange={setSortBy}
             duplicatesOnly={duplicatesOnly}
-            onToggleDuplicatesOnly={() => setDuplicatesOnly((prev) => !prev)}
+            onToggleDuplicatesOnly={() => {
+              setDuplicatesOnly((prev) => {
+                const next = !prev
+                setActiveKpi(next ? 'duplicates' : 'total')
+                return next
+              })
+            }}
+            activeKpi={activeKpi}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
             totalFiltered={filteredTickets.length}
             showCategoryPills={activeSection === 'board'}
             showViewToggle={activeSection === 'board'}
-            onResetFilters={() => {
-              setSearchQuery('')
-              setSelectedCategory('All')
-              setSelectedUrgency('All')
-              setSortBy('least_time')
-              setDuplicatesOnly(false)
-            }}
+            onResetFilters={resetAllFilters}
             onExportCsv={() => {
               exportTicketsCsv(filteredTickets)
               showToast(`Exported ${filteredTickets.length} ticket(s) to CSV`)
@@ -482,6 +546,7 @@ export default function App() {
             tickets={filteredTickets}
             elapsedSeconds={elapsedSeconds}
             maskPii={maskPii}
+            highlightResolved={highlightResolved}
             onSelectTicket={(ticket) => setSelectedTicketId(ticket.id)}
             onAdvanceStatus={handleAdvanceStatus}
             updatingId={updatingId}
