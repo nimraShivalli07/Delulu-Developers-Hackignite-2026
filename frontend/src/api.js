@@ -1,4 +1,4 @@
-export const API_BASE = 'http://localhost:8000'
+export const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000'
 
 export const GOOGLE_OAUTH_LOGIN_URL = `${API_BASE}/api/auth/google/login`
 export const GOOGLE_OAUTH_CONNECT_URL = `${API_BASE}/api/auth/google/connect`

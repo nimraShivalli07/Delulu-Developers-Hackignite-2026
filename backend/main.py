@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
@@ -66,12 +67,18 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+_frontend_origin = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
+_cors_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "https://correspond-iq.vercel.app",
+]
+if _frontend_origin and _frontend_origin not in _cors_origins:
+    _cors_origins.append(_frontend_origin)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    allow_origins=_cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
