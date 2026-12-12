@@ -16,18 +16,18 @@ Base = declarative_base()
 
 
 class User(Base):
-    """Authenticated workspace user (Google OAuth or Demo)."""
+    """Authenticated workspace user (Google OAuth or verified IMAP)."""
 
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     email = Column(String(255), unique=True, index=True, nullable=False)
     name = Column(String(255), nullable=False, default="")
-    auth_provider = Column(String(30), nullable=False, default="demo")
+    auth_provider = Column(String(30), nullable=False, default="imap")
     created_at = Column(String(64), nullable=False)
 
-    connected_accounts = relationship(
-        "ConnectedAccount",
+    email_accounts = relationship(
+        "EmailAccount",
         back_populates="user",
         cascade="all, delete-orphan",
     )
@@ -38,10 +38,10 @@ class User(Base):
     )
 
 
-class ConnectedAccount(Base):
-    """Encrypted OAuth / IMAP mailbox connections scoped by user_id."""
+class EmailAccount(Base):
+    """Fernet-encrypted OAuth / IMAP mailbox credentials scoped by user_id."""
 
-    __tablename__ = "connected_accounts"
+    __tablename__ = "email_accounts"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
@@ -49,14 +49,16 @@ class ConnectedAccount(Base):
     email_address = Column(String(255), nullable=False, index=True)
     encrypted_access_token = Column(Text, nullable=True)
     encrypted_refresh_token = Column(Text, nullable=True)
+    encrypted_imap_password = Column(Text, nullable=True)
     token_expiry = Column(String(64), nullable=True)
     scopes = Column(Text, nullable=False, default="")
     imap_host = Column(String(255), nullable=True)
     imap_port = Column(Integer, nullable=True)
+    last_synced_at = Column(String(64), nullable=True)
     created_at = Column(String(64), nullable=False)
     updated_at = Column(String(64), nullable=False)
 
-    user = relationship("User", back_populates="connected_accounts")
+    user = relationship("User", back_populates="email_accounts")
 
 
 class OAuthState(Base):
@@ -127,6 +129,7 @@ class Message(Base):
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     ticket_id = Column(Integer, ForeignKey("tickets.id", ondelete="CASCADE"), index=True, nullable=False)
+    external_message_id = Column(String(255), index=True, nullable=True)
     sender_email = Column(String(255), nullable=False)
     subject = Column(String(500), nullable=False)
     body = Column(Text, nullable=False)
@@ -137,31 +140,19 @@ class Message(Base):
 
 
 def init_db() -> None:
-    """Create database tables, run lightweight migrations, and seed default demo user."""
+    """Create database tables and run lightweight migrations."""
     Base.metadata.create_all(bind=engine)
     with engine.connect() as conn:
-        cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(tickets)").fetchall()]
-        if "is_deleted" not in cols:
+        t_cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(tickets)").fetchall()]
+        if "is_deleted" not in t_cols:
             conn.exec_driver_sql("ALTER TABLE tickets ADD COLUMN is_deleted BOOLEAN NOT NULL DEFAULT 0")
-        if "user_id" not in cols:
+        if "user_id" not in t_cols:
             conn.exec_driver_sql("ALTER TABLE tickets ADD COLUMN user_id INTEGER NOT NULL DEFAULT 1")
-        conn.commit()
 
-    db = SessionLocal()
-    try:
-        demo = db.query(User).filter(User.id == 1).first()
-        if demo is None:
-            demo = User(
-                id=1,
-                email="admin@correspond.io",
-                name="Support Lead",
-                auth_provider="demo",
-                created_at=datetime.now(timezone.utc).isoformat(),
-            )
-            db.add(demo)
-            db.commit()
-    finally:
-        db.close()
+        m_cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(messages)").fetchall()]
+        if "external_message_id" not in m_cols:
+            conn.exec_driver_sql("ALTER TABLE messages ADD COLUMN external_message_id TEXT")
+        conn.commit()
 
 
 def get_db():

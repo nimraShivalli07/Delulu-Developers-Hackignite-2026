@@ -1,4 +1,5 @@
 import email
+import hashlib
 import html
 import imaplib
 import re
@@ -7,7 +8,7 @@ from email.utils import parseaddr, parsedate_to_datetime
 from typing import List, Optional, Tuple
 
 from schemas import EmailIngestRequest
-from security import sanitize_email_text
+from security import detect_provider_from_email, sanitize_email_text
 
 PROVIDER_SERVERS = {
     "gmail": ("imap.gmail.com", 993),
@@ -18,18 +19,24 @@ PROVIDER_SERVERS = {
 
 
 def resolve_imap_server(
-    provider: str,
+    provider: Optional[str],
+    email_address: str = "",
     custom_host: Optional[str] = None,
     custom_port: int = 993,
 ) -> Tuple[str, int]:
-    """Resolve IMAP host and SSL port from provider preset or custom input."""
-    key = (provider or "custom").strip().lower()
+    """Resolve IMAP host and SSL port from provider preset, email domain, or custom input."""
+    host_override = (custom_host or "").strip()
+    if host_override:
+        return host_override, int(custom_port or 993)
+
+    key = (provider or "").strip().lower()
+    if not key or key == "auto":
+        key = detect_provider_from_email(email_address)
     if key in PROVIDER_SERVERS:
         return PROVIDER_SERVERS[key]
-    host = (custom_host or "").strip()
-    if not host:
-        raise ValueError("Custom IMAP host is required when provider is 'custom'.")
-    return host, int(custom_port or 993)
+    raise ValueError(
+        "Custom IMAP host is required for this email domain (e.g., imap.yourdomain.com)."
+    )
 
 
 def _decode_mime_words(raw_value: Optional[str]) -> str:
@@ -100,33 +107,31 @@ def _extract_body(msg: email.message.Message) -> str:
 
 def _format_imap_error(provider: str, exc: Exception) -> str:
     raw = str(exc)
-    key = (provider or "").strip().lower()
-    if "authenticationfailed" in raw.lower() or "invalid credentials" in raw.lower() or "application-specific password" in raw.lower():
-        if key in {"gmail", "google"}:
-            return (
-                "Gmail login failed. Enable 2-Step Verification and use a 16-character "
-                "Google App Password (myaccount.google.com/apppasswords) instead of your regular password."
-            )
-        return "Email authentication failed. Please verify your email address and password/app password."
-    return f"Could not connect to {provider} IMAP server: {raw}"
+    low = raw.lower()
+    if any(k in low for k in ("authenticationfailed", "invalid credentials", "application-specific password", "login failed", "bad credentials")):
+        return (
+            "Invalid email or password. If using Gmail, generate a 16-character Google App Password "
+            "(myaccount.google.com/apppasswords) instead of your normal password."
+        )
+    return f"Could not connect to mail server ({provider}): {raw}"
 
 
 def test_imap_login(
-    provider: str,
+    provider: Optional[str],
     email_address: str,
     password: str,
     imap_host: Optional[str] = None,
     imap_port: int = 993,
 ) -> int:
-    """Verify IMAP credentials and return total message count in INBOX."""
-    host, port = resolve_imap_server(provider, imap_host, imap_port)
+    """Verify IMAP credentials over SSL (port 993) and return total message count in INBOX."""
+    detected = provider or detect_provider_from_email(email_address)
+    host, port = resolve_imap_server(detected, email_address, imap_host, imap_port)
     cleaned_password = password.strip()
-    if (provider or "").strip().lower() in {"gmail", "google", "yahoo"}:
-        # Google/Yahoo App Passwords are often copied as "xxxx xxxx xxxx xxxx"
+    if detected.lower() in {"gmail", "google", "yahoo"}:
         cleaned_password = cleaned_password.replace(" ", "")
     client: Optional[imaplib.IMAP4_SSL] = None
     try:
-        client = imaplib.IMAP4_SSL(host, port, timeout=15)
+        client = imaplib.IMAP4_SSL(host, port, timeout=10)
         client.login(email_address.strip(), cleaned_password)
         status, data = client.select("INBOX", readonly=True)
         if status != "OK":
@@ -135,7 +140,7 @@ def test_imap_login(
     except ValueError:
         raise
     except Exception as exc:
-        raise ValueError(_format_imap_error(provider, exc)) from exc
+        raise ValueError(_format_imap_error(detected, exc)) from exc
     finally:
         if client is not None:
             try:
@@ -145,22 +150,23 @@ def test_imap_login(
 
 
 def fetch_inbox_emails(
-    provider: str,
+    provider: Optional[str],
     email_address: str,
     password: str,
     imap_host: Optional[str] = None,
     imap_port: int = 993,
-    limit: int = 8,
+    limit: int = 25,
 ) -> List[EmailIngestRequest]:
     """Connect to IMAP INBOX over SSL and fetch the latest `limit` emails."""
-    host, port = resolve_imap_server(provider, imap_host, imap_port)
+    detected = provider or detect_provider_from_email(email_address)
+    host, port = resolve_imap_server(detected, email_address, imap_host, imap_port)
     cleaned_password = password.strip()
-    if (provider or "").strip().lower() in {"gmail", "google", "yahoo"}:
+    if detected.lower() in {"gmail", "google", "yahoo"}:
         cleaned_password = cleaned_password.replace(" ", "")
     client: Optional[imaplib.IMAP4_SSL] = None
     fetched: List[EmailIngestRequest] = []
     try:
-        client = imaplib.IMAP4_SSL(host, port, timeout=20)
+        client = imaplib.IMAP4_SSL(host, port, timeout=12)
         client.login(email_address.strip(), cleaned_password)
         status, _ = client.select("INBOX", readonly=True)
         if status != "OK":
@@ -206,6 +212,13 @@ def fetch_inbox_emails(
                 except Exception:
                     received_at = None
 
+            msg_hdr_id = (parsed.get("Message-ID") or "").strip()
+            if msg_hdr_id:
+                ext_id = f"imap:{msg_hdr_id[:200]}"
+            else:
+                digest = hashlib.sha256(f"{sender_email}|{subject}|{received_at}|{body[:120]}".encode("utf-8")).hexdigest()[:32]
+                ext_id = f"imap:{digest}"
+
             fetched.append(
                 EmailIngestRequest(
                     sender_email=sender_email,
@@ -213,13 +226,14 @@ def fetch_inbox_emails(
                     subject=subject,
                     body=body,
                     received_at=received_at,
+                    external_message_id=ext_id,
                 )
             )
         return fetched
     except ValueError:
         raise
     except Exception as exc:
-        raise ValueError(_format_imap_error(provider, exc)) from exc
+        raise ValueError(_format_imap_error(detected, exc)) from exc
     finally:
         if client is not None:
             try:

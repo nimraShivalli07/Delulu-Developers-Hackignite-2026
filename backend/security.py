@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Dict, Optional
 
 import bleach
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.fernet import Fernet
 from dotenv import load_dotenv
 from fastapi import Depends, HTTPException, Request, Response
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
@@ -25,44 +25,39 @@ load_dotenv(Path(__file__).resolve().parent / ".env")
 SESSION_COOKIE_NAME = "correspond_session"
 SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7  # 7 days
 
-# Ephemeral process fallback only if env vars are omitted in local dev
-_DEV_EPHEMERAL_KEY = secrets.token_bytes(32)
+_DEV_EPHEMERAL_FERNET = Fernet.generate_key()
 _DEV_SESSION_SECRET = secrets.token_urlsafe(32)
 
 
-def _get_aes_key() -> bytes:
-    """Derive a 256-bit AES key from TOKEN_ENCRYPTION_KEY env var."""
-    raw = os.getenv("TOKEN_ENCRYPTION_KEY", "").strip()
+def _get_fernet() -> Fernet:
+    """Return a Fernet instance keyed by ENCRYPTION_KEY (or TOKEN_ENCRYPTION_KEY fallback)."""
+    raw = (
+        os.getenv("ENCRYPTION_KEY", "").strip()
+        or os.getenv("TOKEN_ENCRYPTION_KEY", "").strip()
+    )
     if not raw or raw.startswith("replace_with"):
-        logger.warning("TOKEN_ENCRYPTION_KEY not set in .env; using ephemeral dev key.")
-        return _DEV_EPHEMERAL_KEY
+        logger.warning("ENCRYPTION_KEY not set in .env; using ephemeral dev key.")
+        return Fernet(_DEV_EPHEMERAL_FERNET)
     try:
-        decoded = base64.urlsafe_b64decode(raw.encode("utf-8"))
-        if len(decoded) == 32:
-            return decoded
+        # Check if raw is already a valid 44-char base64 Fernet key
+        return Fernet(raw.encode("utf-8"))
     except Exception:
-        pass
-    return hashlib.sha256(raw.encode("utf-8")).digest()
+        derived = base64.urlsafe_b64encode(hashlib.sha256(raw.encode("utf-8")).digest())
+        return Fernet(derived)
 
 
 def encrypt_secret(plaintext: Optional[str]) -> Optional[str]:
-    """Encrypt a sensitive token at rest using AES-256-GCM."""
+    """Encrypt a sensitive OAuth token or App Password at rest using Fernet."""
     if not plaintext:
         return None
-    aesgcm = AESGCM(_get_aes_key())
-    nonce = secrets.token_bytes(12)
-    ct = aesgcm.encrypt(nonce, plaintext.encode("utf-8"), None)
-    return base64.urlsafe_b64encode(nonce + ct).decode("ascii")
+    return _get_fernet().encrypt(plaintext.encode("utf-8")).decode("ascii")
 
 
 def decrypt_secret(ciphertext: Optional[str]) -> Optional[str]:
-    """Decrypt an AES-256-GCM encrypted token stored in SQLite."""
+    """Decrypt a Fernet-encrypted token or App Password stored in SQLite."""
     if not ciphertext:
         return None
-    raw = base64.urlsafe_b64decode(ciphertext.encode("ascii"))
-    nonce, ct = raw[:12], raw[12:]
-    aesgcm = AESGCM(_get_aes_key())
-    return aesgcm.decrypt(nonce, ct, None).decode("utf-8")
+    return _get_fernet().decrypt(ciphertext.encode("ascii")).decode("utf-8")
 
 
 def _get_serializer() -> URLSafeTimedSerializer:
@@ -146,16 +141,13 @@ def write_audit_log(db: Session, user_id: Optional[int], action: str, details: s
 
 def sanitize_email_text(raw_text: str) -> str:
     """
-    Strip <script>, <style>, event handlers, tracking pixels, and HTML tags on the backend
-    using bleach so stored email bodies are safe plaintext.
+    Strip <script>, <style>, <iframe>, event handlers, tracking pixels, and HTML tags
+    on the backend using bleach so stored email bodies are safe plaintext.
     """
     if not raw_text:
         return ""
-    # Drop entire script/style blocks first so inner code isn't left behind as text
-    cleaned = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", raw_text, flags=re.I | re.S)
-    # Strip all HTML tags, attributes, event handlers, and tracking pixels
+    cleaned = re.sub(r"<(script|style|iframe|object|embed)[^>]*>.*?</\1>", " ", raw_text, flags=re.I | re.S)
     cleaned = bleach.clean(cleaned, tags=[], attributes={}, strip=True)
-    # Collapse excessive blank lines while preserving readable paragraphs
     lines = [" ".join(line.split()) for line in cleaned.splitlines()]
     return "\n".join(line for line in lines if line).strip()
 
@@ -167,19 +159,16 @@ def scrub_pii_for_llm(text: str) -> str:
     """
     if not text:
         return ""
-    # Redact email addresses
     redacted = re.sub(
         r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
         "[EMAIL_REDACTED]",
         text,
     )
-    # Redact phone numbers (international / US / IN formats, 10+ digits)
     redacted = re.sub(
         r"(?<!\w)(?:\+?\d{1,3}[-.\s]?)?(?:\(?\d{3}\)?[-.\s]?){1,2}\d{3,4}[-.\s]?\d{4}(?!\w)",
         "[PHONE_REDACTED]",
         redacted,
     )
-    # Redact credit card / SSN-like long numeric sequences (12-19 digits or XXX-XX-XXXX)
     redacted = re.sub(r"\b\d{3}-\d{2}-\d{4}\b", "[SSN_REDACTED]", redacted)
     redacted = re.sub(r"\b(?:\d[ -]*?){13,19}\b", "[CARD_REDACTED]", redacted)
     return redacted
@@ -188,11 +177,13 @@ def scrub_pii_for_llm(text: str) -> str:
 _EMAIL_REGEX = re.compile(r"^[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})$")
 
 
-def _detect_provider_from_mx(mx_host: str, domain: str) -> str:
+def detect_provider_from_email(email_address: str, mx_host: str = "") -> str:
+    """Auto-detect email provider from domain or MX record."""
+    domain = email_address.split("@")[-1].lower() if "@" in email_address else ""
     low = f"{mx_host} {domain}".lower()
-    if "google" in low or "gmail" in low:
+    if "gmail" in low or "googlemail" in low or "google.com" in low:
         return "gmail"
-    if "outlook" in low or "protection.outlook.com" in low or "hotmail" in low or "live.com" in low:
+    if any(k in low for k in ("outlook", "hotmail", "live.com", "office365", "msn.com", "protection.outlook.com")):
         return "outlook"
     if "yahoo" in low or "yahoodns" in low:
         return "yahoo"
@@ -210,14 +201,6 @@ def verify_email_exists_mx(email_address: str) -> Dict[str, str]:
         raise ValueError("Invalid email address format.")
 
     domain = match.group(1)
-    if domain in {"correspond.io"}:
-        return {
-            "email": cleaned,
-            "domain": domain,
-            "mx_host": "local-demo",
-            "provider": "demo",
-        }
-
     mx_hosts = []
     try:
         proc = subprocess.run(
@@ -234,7 +217,6 @@ def verify_email_exists_mx(email_address: str) -> Dict[str, str]:
         pass
 
     if not mx_hosts:
-        # Fallback to A/AAAA record check if nslookup returned nothing
         try:
             socket.getaddrinfo(domain, None)
             mx_hosts.append(domain)
@@ -248,5 +230,5 @@ def verify_email_exists_mx(email_address: str) -> Dict[str, str]:
         "email": cleaned,
         "domain": domain,
         "mx_host": primary_mx,
-        "provider": _detect_provider_from_mx(primary_mx, domain),
+        "provider": detect_provider_from_email(cleaned, primary_mx),
     }

@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { AlertTriangle, CheckCircle2, Clock, Flame, Layers, ShieldBan } from 'lucide-react'
-import { CATEGORY_STYLES, formatSlaCountdown } from '../utils'
+import { CATEGORY_STYLES, formatSlaCountdown, maskPiiText } from '../utils'
 
 export default function DashboardView({
   tickets,
   stats,
   elapsedSeconds,
+  maskPii,
   onSelectTicket,
   onNavigateSection,
   onFilterUrgency,
@@ -302,7 +303,7 @@ export default function DashboardView({
                     </span>
                   </div>
                   <p className="mt-1.5 line-clamp-1 text-sm font-bold text-[#280B0F]">
-                    {t.subject}
+                    {maskPiiText(t.subject, maskPii)}
                   </p>
                   <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#EAE5DD]">
                     <div

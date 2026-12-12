@@ -216,12 +216,27 @@ def process_inbound_email(
     subject = sanitize_email_text(payload.subject.strip()) or payload.subject.strip()
     body = sanitize_email_text(payload.body.strip()) or payload.body.strip()
     received_at = payload.received_at.strip() if payload.received_at else utc_now_iso()
+    ext_id = (payload.external_message_id or "").strip() or None
+
+    # Stage 0: Already-synced external message guard (idempotent inbox sync)
+    if ext_id:
+        already_synced = (
+            db.query(Message)
+            .join(Ticket)
+            .filter(Ticket.user_id == user_id, Message.external_message_id == ext_id)
+            .first()
+        )
+        if already_synced is not None:
+            existing_t = db.query(Ticket).filter(Ticket.id == already_synced.ticket_id).first()
+            if existing_t is not None:
+                return existing_t, "already_synced", "skipped_synced"
 
     # Stage 1: Exact/near-exact duplicate body check from same sender
     dup_ticket = _find_duplicate_ticket_before_triage(db, user_id, sender_email, body)
     if dup_ticket is not None:
         dup_msg = Message(
             ticket_id=dup_ticket.id,
+            external_message_id=ext_id,
             sender_email=sender_email,
             subject=subject,
             body=body,
@@ -272,6 +287,7 @@ def process_inbound_email(
         # Follow-up on same issue: append message, bump urgency, escalate, regenerate reply
         followup_msg = Message(
             ticket_id=existing_ticket.id,
+            external_message_id=ext_id,
             sender_email=sender_email,
             subject=subject,
             body=body,
@@ -371,6 +387,7 @@ def process_inbound_email(
 
     initial_msg = Message(
         ticket_id=ticket.id,
+        external_message_id=ext_id,
         sender_email=sender_email,
         subject=subject,
         body=body,

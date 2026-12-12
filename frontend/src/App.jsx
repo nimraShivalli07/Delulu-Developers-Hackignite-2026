@@ -14,6 +14,7 @@ import {
   moveTicketToBin,
   patchTicket,
   restoreTicketFromBin,
+  syncInboxNow,
   updateSlaConfig,
   uploadEmailsFile,
 } from './api'
@@ -43,6 +44,7 @@ export default function App() {
   const [connected, setConnected] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadingSample, setLoadingSample] = useState(false)
+  const [syncingInbox, setSyncingInbox] = useState(false)
   const [updatingId, setUpdatingId] = useState(null)
 
   const [user, setUser] = useState(null)
@@ -169,12 +171,16 @@ export default function App() {
       try {
         await checkHealth()
         setConnected(true)
+        if ((user.connected_accounts || []).length > 0) {
+          await syncInboxNow(25)
+          await refreshBoard()
+        }
       } catch {
         setConnected(false)
       }
-    }, 15000)
+    }, 60000)
     return () => clearInterval(pollTimer)
-  }, [user])
+  }, [user, refreshBoard])
 
   useEffect(() => {
     const tick = setInterval(() => {
@@ -334,6 +340,26 @@ export default function App() {
     },
     [activeKpi, resetAllFilters]
   )
+
+  const handleSyncInboxNow = async () => {
+    setSyncingInbox(true)
+    try {
+      const res = await syncInboxNow(25)
+      await refreshBoard()
+      showToast(
+        `Synced ${res.processed} inbox email(s): ${res.created_tickets} new ticket(s), ${res.escalated_follow_ups} escalated, ${res.duplicates_prevented} duplicate(s) blocked.`
+      )
+    } catch (err) {
+      if (err.status === 401) {
+        showToast(err.message || 'Session expired — please reconnect your email.', 'error')
+        setConnectOpen(true)
+      } else {
+        showToast(err.message || 'Could not sync inbox', 'error')
+      }
+    } finally {
+      setSyncingInbox(false)
+    }
+  }
 
   const handleLoadSample = async () => {
     setLoadingSample(true)
@@ -504,6 +530,8 @@ export default function App() {
           onSelectKpi={handleSelectKpi}
           stats={stats}
           loadingSample={loadingSample}
+          syncingInbox={syncingInbox}
+          onSyncInboxNow={handleSyncInboxNow}
           onLoadSample={handleLoadSample}
           onOpenConnectMailbox={() => setConnectOpen(true)}
           onOpenPaste={() => setPasteOpen(true)}
@@ -555,6 +583,7 @@ export default function App() {
               tickets={tickets}
               stats={stats}
               elapsedSeconds={elapsedSeconds}
+              maskPii={maskPii}
               onSelectTicket={(ticket) => setSelectedTicketId(ticket.id)}
               onNavigateSection={setActiveSection}
               onFilterUrgency={(urg) => {

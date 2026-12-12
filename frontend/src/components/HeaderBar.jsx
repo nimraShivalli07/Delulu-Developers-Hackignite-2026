@@ -9,6 +9,7 @@ import {
   Mail,
   MailPlus,
   Menu,
+  RefreshCw,
   Settings,
   ShieldBan,
   TrendingUp,
@@ -32,6 +33,8 @@ export default function HeaderBar({
   onSelectKpi,
   stats,
   loadingSample,
+  syncingInbox,
+  onSyncInboxNow,
   onLoadSample,
   onOpenConnectMailbox,
   onOpenPaste,
@@ -100,6 +103,17 @@ export default function HeaderBar({
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Manual Sync Inbox Now Button */}
+            <button
+              type="button"
+              disabled={syncingInbox}
+              onClick={onSyncInboxNow}
+              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#C6B39A] bg-[#F2EDE6] px-3 py-2 text-xs font-semibold text-[#3B1319] transition hover:bg-[#EDE7DE] disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 text-[#3B1319] ${syncingInbox ? 'animate-spin' : ''}`} />
+              <span>{syncingInbox ? 'Syncing...' : 'Sync Inbox Now'}</span>
+            </button>
+
             {/* Consolidated Actions / Import Dropdown */}
             <div ref={menuRef} className="relative">
               <button

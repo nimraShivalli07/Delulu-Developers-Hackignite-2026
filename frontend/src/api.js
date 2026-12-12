@@ -37,8 +37,8 @@ export function fetchCurrentUser() {
   return request('/api/auth/me')
 }
 
-export function demoLogin(payload) {
-  return request('/api/auth/demo-login', {
+export function imapLogin(payload) {
+  return request('/api/auth/imap-login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -119,6 +119,12 @@ export function updateSlaConfig(payload) {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
+  })
+}
+
+export function syncInboxNow(maxResults = 25) {
+  return request(`/api/mailbox/sync-now?max_results=${maxResults}`, {
+    method: 'POST',
   })
 }
 

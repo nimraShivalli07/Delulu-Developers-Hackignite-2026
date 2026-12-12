@@ -16,6 +16,7 @@ class EmailIngestRequest(BaseModel):
     body: str = Field(..., min_length=1)
     received_at: Optional[str] = None
     initial_status: Optional[StatusType] = None
+    external_message_id: Optional[str] = None
 
 
 class TriageResult(BaseModel):
@@ -153,11 +154,20 @@ class MailboxSyncRequest(BaseModel):
     limit: int = Field(default=8, ge=1, le=25)
 
 
-class DemoLoginRequest(BaseModel):
-    """Payload for quick demo workspace sign-in (issued as HttpOnly cookie)."""
+class ImapLoginRequest(BaseModel):
+    """Payload for real IMAP email login (verified over SSL port 993 before creating session)."""
 
-    email: str = Field(default="admin@correspond.io", min_length=3)
-    name: Optional[str] = None
+    email: str = Field(..., min_length=3)
+    password: str = Field(..., min_length=1)
+    imap_host: Optional[str] = None
+    imap_port: int = Field(default=993, ge=1, le=65535)
+    limit: int = Field(default=25, ge=1, le=25)
+
+
+class EmailVerifyRequest(BaseModel):
+    """Payload for checking email syntax & DNS MX records."""
+
+    email: str = Field(..., min_length=3)
 
 
 class AssistantChatRequest(BaseModel):

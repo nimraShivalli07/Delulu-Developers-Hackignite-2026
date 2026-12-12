@@ -10,7 +10,7 @@ from urllib.parse import urlencode
 import requests
 from sqlalchemy.orm import Session
 
-from database import ConnectedAccount, OAuthState, Ticket, User
+from database import EmailAccount, OAuthState, Ticket, User
 from schemas import EmailIngestRequest
 from security import (
     decrypt_secret,
@@ -35,10 +35,14 @@ LEAST_PRIVILEGE_SCOPES = [
 
 def get_google_oauth_config() -> Dict[str, str]:
     """Read Google OAuth settings strictly from environment variables."""
+    redirect_uri = (
+        os.getenv("GOOGLE_REDIRECT_URI", "").strip()
+        or os.getenv("REDIRECT_URI", "http://localhost:8000/api/auth/google/callback").strip()
+    )
     return {
         "client_id": os.getenv("GOOGLE_CLIENT_ID", "").strip(),
         "client_secret": os.getenv("GOOGLE_CLIENT_SECRET", "").strip(),
-        "redirect_uri": os.getenv("REDIRECT_URI", "http://localhost:8000/api/auth/google/callback").strip(),
+        "redirect_uri": redirect_uri,
         "frontend_url": os.getenv("FRONTEND_URL", "http://localhost:5173").strip().rstrip("/"),
     }
 
@@ -188,16 +192,16 @@ def complete_google_oauth_callback(
             db.flush()
 
     acct = (
-        db.query(ConnectedAccount)
+        db.query(EmailAccount)
         .filter(
-            ConnectedAccount.user_id == user.id,
-            ConnectedAccount.provider == "gmail_oauth",
-            ConnectedAccount.email_address == google_email,
+            EmailAccount.user_id == user.id,
+            EmailAccount.provider == "gmail_oauth",
+            EmailAccount.email_address == google_email,
         )
         .first()
     )
     if acct is None:
-        acct = ConnectedAccount(
+        acct = EmailAccount(
             user_id=user.id,
             provider="gmail_oauth",
             email_address=google_email,
@@ -223,7 +227,7 @@ def complete_google_oauth_callback(
     return user, intent
 
 
-def _get_valid_gmail_access_token(db: Session, acct: ConnectedAccount) -> str:
+def _get_valid_gmail_access_token(db: Session, acct: EmailAccount) -> str:
     """Return a valid Gmail access token, automatically refreshing if expired."""
     access_token = decrypt_secret(acct.encrypted_access_token)
     refresh_token = decrypt_secret(acct.encrypted_refresh_token)
@@ -301,9 +305,9 @@ def _decode_gmail_part(part: dict) -> Tuple[str, str]:
 def fetch_gmail_api_messages(db: Session, user: User, max_results: int = 25) -> List[EmailIngestRequest]:
     """Fetch latest inbox messages via the Gmail API for the authenticated user."""
     acct = (
-        db.query(ConnectedAccount)
-        .filter(ConnectedAccount.user_id == user.id, ConnectedAccount.provider == "gmail_oauth")
-        .order_by(ConnectedAccount.updated_at.desc())
+        db.query(EmailAccount)
+        .filter(EmailAccount.user_id == user.id, EmailAccount.provider == "gmail_oauth")
+        .order_by(EmailAccount.updated_at.desc())
         .first()
     )
     if acct is None:
@@ -380,19 +384,22 @@ def fetch_gmail_api_messages(db: Session, user: User, max_results: int = 25) -> 
                 subject=subject,
                 body=body,
                 received_at=received_at,
+                external_message_id=f"gmail:{msg_id}",
             )
         )
 
+    acct.last_synced_at = datetime.now(timezone.utc).isoformat()
+    db.commit()
     write_audit_log(db, user.id, "gmail_sync", f"Fetched {len(fetched)} messages from {acct.email_address}")
     return fetched
 
 
 def revoke_and_purge_user_data(db: Session, user: User) -> Dict[str, int]:
     """
-    Revoke all Google OAuth tokens for this user, delete encrypted tokens,
+    Revoke all Google OAuth tokens for this user, delete encrypted tokens/passwords,
     and purge all cached tickets/messages belonging to this user.
     """
-    accounts = db.query(ConnectedAccount).filter(ConnectedAccount.user_id == user.id).all()
+    accounts = db.query(EmailAccount).filter(EmailAccount.user_id == user.id).all()
     revoked_count = 0
     for acct in accounts:
         for enc_tok in (acct.encrypted_refresh_token, acct.encrypted_access_token):

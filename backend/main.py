@@ -13,8 +13,8 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from assistant_service import handle_assistant_query
-from database import ConnectedAccount, Message, Ticket, User, get_db, init_db
-from imap_service import fetch_inbox_emails, test_imap_login
+from database import EmailAccount, Message, Ticket, User, get_db, init_db
+from imap_service import fetch_inbox_emails, resolve_imap_server, test_imap_login
 from oauth_service import (
     complete_google_oauth_callback,
     create_google_auth_url,
@@ -28,8 +28,9 @@ from schemas import (
     AssistantChatRequest,
     AssistantChatResponse,
     BulkUploadResponse,
-    DemoLoginRequest,
     EmailIngestRequest,
+    EmailVerifyRequest,
+    ImapLoginRequest,
     IngestResponse,
     MailboxSyncRequest,
     SlaConfigPayload,
@@ -39,6 +40,8 @@ from schemas import (
 )
 from security import (
     clear_session_cookie,
+    decrypt_secret,
+    encrypt_secret,
     get_current_user,
     set_session_cookie,
     try_get_user_from_cookie,
@@ -98,8 +101,8 @@ def health_check():
 
 def _serialize_user_session(db: Session, user: User) -> dict:
     accounts = (
-        db.query(ConnectedAccount)
-        .filter(ConnectedAccount.user_id == user.id)
+        db.query(EmailAccount)
+        .filter(EmailAccount.user_id == user.id)
         .all()
     )
     return {
@@ -113,6 +116,7 @@ def _serialize_user_session(db: Session, user: User) -> dict:
                 "provider": a.provider,
                 "email_address": a.email_address,
                 "scopes": a.scopes.split() if a.scopes else [],
+                "last_synced_at": a.last_synced_at,
                 "updated_at": a.updated_at,
             }
             for a in accounts
@@ -193,7 +197,7 @@ def google_oauth_callback(
 
 
 @app.post("/api/auth/verify-email")
-def verify_email_endpoint(payload: DemoLoginRequest):
+def verify_email_endpoint(payload: EmailVerifyRequest):
     """Verify email syntax and real DNS MX records before connecting."""
     try:
         info = verify_email_exists_mx(payload.email)
@@ -202,34 +206,98 @@ def verify_email_endpoint(payload: DemoLoginRequest):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@app.post("/api/auth/demo-login")
-def demo_login(
-    payload: DemoLoginRequest,
+@app.post("/api/auth/imap-login")
+def imap_login(
+    payload: ImapLoginRequest,
     response: Response,
     db: Session = Depends(get_db),
 ):
-    """Verify email domain (MX) and issue an HttpOnly session cookie."""
+    """
+    Strictly verify email syntax, DNS MX records, and actual encrypted IMAP SSL login (port 993)
+    BEFORE creating any user or session. Encrypts App Password at rest with Fernet and syncs inbox.
+    """
     try:
         verified = verify_email_exists_mx(payload.email)
+        email_norm = verified["email"]
+        provider = verified["provider"]
+        host, port = resolve_imap_server(provider, email_norm, payload.imap_host, payload.imap_port)
+        test_imap_login(
+            provider=provider,
+            email_address=email_norm,
+            password=payload.password,
+            imap_host=host,
+            imap_port=port,
+        )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
 
-    email_norm = verified["email"]
+    now_iso = datetime.now(timezone.utc).isoformat()
     user = db.query(User).filter(User.email == email_norm).first()
     if user is None:
         user = User(
             email=email_norm,
-            name=(payload.name or email_norm.split("@")[0]).strip(),
-            auth_provider=verified["provider"],
-            created_at=datetime.now(timezone.utc).isoformat(),
+            name=email_norm.split("@")[0],
+            auth_provider="imap",
+            created_at=now_iso,
         )
         db.add(user)
+        db.flush()
+
+    acct = (
+        db.query(EmailAccount)
+        .filter(
+            EmailAccount.user_id == user.id,
+            EmailAccount.provider == "imap",
+            EmailAccount.email_address == email_norm,
+        )
+        .first()
+    )
+    if acct is None:
+        acct = EmailAccount(
+            user_id=user.id,
+            provider="imap",
+            email_address=email_norm,
+            encrypted_imap_password=encrypt_secret(payload.password),
+            imap_host=host,
+            imap_port=port,
+            created_at=now_iso,
+            updated_at=now_iso,
+        )
+        db.add(acct)
+    else:
+        acct.encrypted_imap_password = encrypt_secret(payload.password)
+        acct.imap_host = host
+        acct.imap_port = port
+        acct.updated_at = now_iso
+
+    db.commit()
+    db.refresh(user)
+
+    synced_summary = {"processed": 0, "created_tickets": 0}
+    try:
+        emails = fetch_inbox_emails(
+            provider=provider,
+            email_address=email_norm,
+            password=payload.password,
+            imap_host=host,
+            imap_port=port,
+            limit=min(payload.limit, 25),
+        )
+        batch = _process_email_batch(db, emails, user_id=user.id)
+        acct.last_synced_at = datetime.now(timezone.utc).isoformat()
         db.commit()
-        db.refresh(user)
+        synced_summary = {
+            "processed": batch.processed,
+            "created_tickets": batch.created_tickets,
+        }
+    except Exception:
+        pass
 
     set_session_cookie(response, user)
-    write_audit_log(db, user.id, "email_login", f"Verified & signed in as {user.email} (MX: {verified['mx_host']})")
-    return _serialize_user_session(db, user)
+    write_audit_log(db, user.id, "imap_login", f"Verified SSL IMAP login for {email_norm} ({host}:{port})")
+    session_data = _serialize_user_session(db, user)
+    session_data["initial_sync"] = synced_summary
+    return session_data
 
 
 @app.get("/api/auth/me")
@@ -270,6 +338,50 @@ def disconnect_and_purge(
 # ---------------------------------------------------------------------------
 # Email Sync & Ingestion (Scoped by current_user.id)
 # ---------------------------------------------------------------------------
+
+@app.post("/api/mailbox/sync-now", response_model=BulkUploadResponse)
+def sync_connected_inbox_now(
+    max_results: int = Query(default=25, ge=1, le=25),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Sync latest inbox emails for current_user using their stored OAuth or encrypted IMAP account."""
+    acct = (
+        db.query(EmailAccount)
+        .filter(EmailAccount.user_id == current_user.id)
+        .order_by(EmailAccount.updated_at.desc())
+        .first()
+    )
+    if acct is None:
+        raise HTTPException(
+            status_code=400,
+            detail="No connected email account found. Sign in with Google or connect an IMAP App Password.",
+        )
+
+    try:
+        if acct.provider == "gmail_oauth":
+            emails = fetch_gmail_api_messages(db, current_user, max_results=max_results)
+        else:
+            raw_pwd = decrypt_secret(acct.encrypted_imap_password)
+            if not raw_pwd:
+                raise ValueError("Stored IMAP credentials are missing. Please reconnect your email account.")
+            emails = fetch_inbox_emails(
+                provider=None,
+                email_address=acct.email_address,
+                password=raw_pwd,
+                imap_host=acct.imap_host,
+                imap_port=acct.imap_port or 993,
+                limit=max_results,
+            )
+            acct.last_synced_at = datetime.now(timezone.utc).isoformat()
+            db.commit()
+    except ValueError as exc:
+        msg = str(exc)
+        status_code = 401 if "revoked" in msg.lower() or "expired" in msg.lower() or "invalid" in msg.lower() else 400
+        raise HTTPException(status_code=status_code, detail=msg) from exc
+
+    return _process_email_batch(db, emails, user_id=current_user.id)
+
 
 @app.post("/api/mailbox/sync-gmail", response_model=BulkUploadResponse)
 def sync_gmail_oauth(
