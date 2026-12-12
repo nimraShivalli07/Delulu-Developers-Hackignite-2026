@@ -52,10 +52,10 @@ export default function Sidebar({
       <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
         <div>
           <span className="font-editorial text-xl font-bold tracking-tight text-white">
-            Correspond
+            Correspond IQ
           </span>
           <p className="mt-0.5 text-[10px] font-bold uppercase tracking-[1.4px] text-[#C6B39A]">
-            Triage Workspace
+            Smart Email Triage
           </p>
         </div>
         {mobileOpen && (
