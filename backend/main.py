@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
+from assistant_service import handle_assistant_query
 from database import ConnectedAccount, Message, Ticket, User, get_db, init_db
 from imap_service import fetch_inbox_emails, test_imap_login
 from oauth_service import (
@@ -23,6 +24,8 @@ from oauth_service import (
 )
 from sample_data import build_sample_emails
 from schemas import (
+    AssistantChatRequest,
+    AssistantChatResponse,
     BulkUploadResponse,
     DemoLoginRequest,
     EmailIngestRequest,
@@ -716,3 +719,13 @@ def write_sla_config(
     db.commit()
 
     return updated
+
+
+@app.post("/api/assistant/chat", response_model=AssistantChatResponse)
+def assistant_chat(
+    payload: AssistantChatRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """In-app AI Triage Assistant for navigating emails, queues, and replies (user-scoped)."""
+    return handle_assistant_query(db, user_id=current_user.id, message=payload.message)

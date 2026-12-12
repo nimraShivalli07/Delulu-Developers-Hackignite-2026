@@ -158,3 +158,31 @@ class DemoLoginRequest(BaseModel):
 
     email: str = Field(default="admin@correspond.io", min_length=3)
     name: Optional[str] = None
+
+
+class AssistantChatRequest(BaseModel):
+    """Natural-language query for the in-app triage assistant."""
+
+    message: str = Field(..., min_length=1, max_length=500)
+
+
+class AssistantAction(BaseModel):
+    type: Literal["navigate", "filter_kpi", "open_ticket"]
+    target: str
+    label: str
+
+
+class AssistantTicketBrief(BaseModel):
+    id: int
+    subject: str
+    category: str
+    urgency: str
+    status: str
+    order_or_account_id: Optional[str] = None
+    is_overdue: bool
+
+
+class AssistantChatResponse(BaseModel):
+    reply: str
+    action: Optional[AssistantAction] = None
+    suggested_tickets: List[AssistantTicketBrief] = []

@@ -17,6 +17,7 @@ import {
   updateSlaConfig,
   uploadEmailsFile,
 } from './api'
+import ChatbotWidget from './components/ChatbotWidget'
 import CompactListView from './components/CompactListView'
 import DashboardView from './components/DashboardView'
 import FilterBar from './components/FilterBar'
@@ -662,8 +663,14 @@ export default function App() {
         onSave={handleSaveSla}
       />
 
+      <ChatbotWidget
+        onNavigateSection={setActiveSection}
+        onSelectKpi={handleSelectKpi}
+        onOpenTicket={(id) => setSelectedTicketId(id)}
+      />
+
       {toast && (
-        <div className="fixed right-5 bottom-5 z-50 flex max-w-md items-center gap-2.5 rounded-[8px] border border-[#C6B39A]/40 bg-[#3B1319] px-4 py-3 text-xs font-medium text-[#F8F1E9] shadow-lg">
+        <div className="fixed bottom-18 right-5 z-50 flex max-w-md items-center gap-2.5 rounded-[8px] border border-[#C6B39A]/40 bg-[#3B1319] px-4 py-3 text-xs font-medium text-[#F8F1E9] shadow-lg">
           {toast.type === 'error' ? (
             <AlertCircle className="h-4 w-4 shrink-0 text-[#FFB4AB]" />
           ) : (

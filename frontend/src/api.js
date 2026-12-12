@@ -135,3 +135,11 @@ export function syncMailboxEmails(payload) {
     body: JSON.stringify(payload),
   })
 }
+
+export function askAssistant(message) {
+  return request('/api/assistant/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message }),
+  })
+}
