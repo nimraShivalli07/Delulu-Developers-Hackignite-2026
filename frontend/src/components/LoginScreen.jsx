@@ -187,35 +187,63 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
           </span>
         </div>
 
-        {/* Primary Google OAuth + 1-Click Demo Banner */}
+        {/* Official Google Sign-In + 1-Click Demo Banner */}
         <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <button
             type="button"
             onClick={handleGoogleOAuth}
-            className="flex items-center justify-center gap-2 rounded-[7px] border border-[#3B1319] bg-[#3B1319] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#52262B]"
+            className="flex items-center justify-center gap-2.5 rounded-[7px] border border-[#EAE5DD] bg-white px-4 py-2.5 text-xs font-semibold text-[#280B0F] shadow-xs transition hover:bg-[#FAF7F2]"
           >
-            <ShieldCheck className="h-4 w-4 text-[#C6B39A]" />
-            <span>Sign in with Google (OAuth 2.0)</span>
+            <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="#4285F4"
+                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+              />
+            </svg>
+            <span>Continue with Google</span>
           </button>
 
           <button
             type="button"
             disabled={submitting}
             onClick={handleOneClickDemo}
-            className="flex items-center justify-center gap-2 rounded-[7px] border border-[#C6B39A] bg-[#F2EDE6] px-4 py-2.5 text-xs font-semibold text-[#3B1319] transition hover:bg-[#EDE7DE] disabled:opacity-50"
+            className="flex items-center justify-center gap-2 rounded-[7px] bg-[#3B1319] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#52262B] disabled:opacity-50"
           >
-            <Zap className="h-4 w-4 text-[#7B694E]" />
+            <Zap className="h-4 w-4 text-[#C6B39A]" />
             <span>1-Click Demo Workspace</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>
 
         {!oauthStatus.configured && (
-          <p className="mt-2 text-[11px] text-[#61564D]">
-            Google OAuth is ready once <code className="font-mono">GOOGLE_CLIENT_ID</code> &amp;{' '}
-            <code className="font-mono">GOOGLE_CLIENT_SECRET</code> are added to{' '}
-            <code className="font-mono">backend/.env</code> (no secrets stored in browser).
-          </p>
+          <div className="mt-3 rounded-[8px] border border-[#EAE5DD] bg-[#FAF9F6] p-3 text-[11px] text-[#61564D]">
+            <p className="font-bold text-[#3B1319]">
+              To activate live Google Sign-In (1-click Google account picker, no App Password):
+            </p>
+            <ol className="mt-1 list-inside list-decimal space-y-0.5">
+              <li>
+                Create an OAuth Client ID in Google Cloud Console with redirect URI{' '}
+                <code className="font-mono text-[#280B0F]">http://localhost:8000/api/auth/google/callback</code>
+              </li>
+              <li>
+                Add <code className="font-mono text-[#280B0F]">GOOGLE_CLIENT_ID</code> &amp;{' '}
+                <code className="font-mono text-[#280B0F]">GOOGLE_CLIENT_SECRET</code> to{' '}
+                <code className="font-mono text-[#280B0F]">backend/.env</code> and restart backend.
+              </li>
+            </ol>
+          </div>
         )}
 
         {/* Mode Selector */}
