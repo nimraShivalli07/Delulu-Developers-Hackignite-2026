@@ -30,6 +30,18 @@ export function fetchCurrentUser() {
   return request('/api/auth/me')
 }
 
+export function fetchSupabaseConfig() {
+  return request('/api/auth/supabase/config')
+}
+
+export function supabaseLogin(accessToken) {
+  return request('/api/auth/supabase', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ access_token: accessToken }),
+  })
+}
+
 export function launchDemoInbox() {
   return request('/api/auth/demo-inbox', { method: 'POST' })
 }

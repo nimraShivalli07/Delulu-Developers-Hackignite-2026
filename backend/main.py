@@ -28,9 +28,11 @@ from schemas import (
     MailboxSyncRequest,
     SlaConfigPayload,
     StatsResponse,
+    SupabaseLoginRequest,
     TicketOut,
     TicketPatchRequest,
 )
+from supabase_auth_service import get_supabase_config, verify_supabase_access_token
 from security import (
     clear_session_cookie,
     decrypt_secret,
@@ -133,8 +135,49 @@ def google_oauth_disabled():
     """Disable all Google OAuth redirect and callback endpoints cleanly."""
     raise HTTPException(
         status_code=410,
-        detail="Google OAuth login is disabled. Use Email + App Password or Launch Live Demo Inbox.",
+        detail="Google OAuth login is disabled. Use Supabase Auth, Email + App Password, or Launch Live Demo Inbox.",
     )
+
+
+@app.get("/api/auth/supabase/config")
+def supabase_auth_config():
+    """Return public Supabase project URL & anon key if configured in backend/.env."""
+    return get_supabase_config()
+
+
+@app.post("/api/auth/supabase")
+def supabase_login(
+    payload: SupabaseLoginRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    """Verify a Supabase JWT access token on the backend and issue an HttpOnly session cookie."""
+    try:
+        verified = verify_supabase_access_token(payload.access_token)
+    except ValueError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    email_norm = verified["email"]
+    user = db.query(User).filter(User.email == email_norm).first()
+    if user is None:
+        user = User(
+            email=email_norm,
+            name=verified["name"],
+            auth_provider="supabase",
+            created_at=now_iso,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+    elif verified["name"] and user.name != verified["name"]:
+        user.name = verified["name"]
+        db.commit()
+        db.refresh(user)
+
+    set_session_cookie(response, user)
+    write_audit_log(db, user.id, "supabase_login", f"Verified Supabase Auth login for {email_norm}")
+    return _serialize_user_session(db, user)
 
 
 @app.post("/api/auth/demo-inbox")

@@ -14,10 +14,12 @@ import {
   moveTicketToBin,
   patchTicket,
   restoreTicketFromBin,
+  supabaseLogin,
   syncInboxNow,
   updateSlaConfig,
   uploadEmailsFile,
 } from './api'
+import { getSupabaseRuntime, signOutSupabase } from './supabaseClient'
 import ChatbotWidget from './components/ChatbotWidget'
 import CompactListView from './components/CompactListView'
 import DashboardView from './components/DashboardView'
@@ -133,23 +135,42 @@ export default function App() {
     }
   }, [])
 
-  // Authenticate from HttpOnly cookie on initial load
+  // Authenticate from HttpOnly cookie or exchange returning Supabase session
   useEffect(() => {
-    // Scrub any legacy tokens from localStorage
     localStorage.removeItem('correspond_user')
 
-    fetchCurrentUser()
-      .then((u) => {
+    const bootstrapAuth = async () => {
+      try {
+        const u = await fetchCurrentUser()
         setUser(u)
         setConnected(true)
-        return refreshBoard()
-      })
-      .catch(() => {
+        await refreshBoard()
+        return
+      } catch {
+        // Fallback: check if returning from a Supabase magic link / OAuth redirect
+        try {
+          const rt = await getSupabaseRuntime()
+          if (rt.configured && rt.client) {
+            const { data } = await rt.client.auth.getSession()
+            const accessToken = data?.session?.access_token
+            if (accessToken) {
+              const u = await supabaseLogin(accessToken)
+              setUser(u)
+              setConnected(true)
+              await refreshBoard()
+              return
+            }
+          }
+        } catch {
+          // ignore unverified Supabase state
+        }
         setUser(null)
-      })
-      .finally(() => {
+      } finally {
         setAuthChecking(false)
-      })
+      }
+    }
+
+    bootstrapAuth()
   }, [refreshBoard])
 
   useEffect(() => {
@@ -499,6 +520,7 @@ export default function App() {
           } catch {
             // ignore
           }
+          await signOutSupabase()
           setUser(null)
           setTickets([])
           setBinTickets([])

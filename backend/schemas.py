@@ -170,6 +170,12 @@ class EmailVerifyRequest(BaseModel):
     email: str = Field(..., min_length=3)
 
 
+class SupabaseLoginRequest(BaseModel):
+    """Payload carrying a Supabase Auth access_token JWT for server-side verification."""
+
+    access_token: str = Field(..., min_length=10)
+
+
 class AssistantChatRequest(BaseModel):
     """Natural-language query for the in-app triage assistant."""
 
