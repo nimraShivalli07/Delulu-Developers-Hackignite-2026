@@ -37,6 +37,8 @@ export default function Sidebar({
   onToggleMaskPii,
   darkMode,
   onToggleDarkMode,
+  fontSize,
+  onChangeFontSize,
   userEmail,
   onLogout,
   onDisconnectPurge,
@@ -128,6 +130,31 @@ export default function Sidebar({
             {maskPii ? <EyeOff className="h-3.5 w-3.5 text-[#C6B39A]" /> : <Eye className="h-3.5 w-3.5 text-[#C6B39A]" />}
             <span>{maskPii ? 'Masked' : 'Mask PII'}</span>
           </button>
+        </div>
+
+        {/* Font Size Preference */}
+        <div className="flex items-center justify-between rounded-[6px] border border-white/15 bg-[#52262B]/40 px-2.5 py-1 text-[11px]">
+          <span className="font-semibold text-[#E5D8CC]">Text Size</span>
+          <div className="inline-flex items-center gap-1">
+            {[
+              ['sm', 'A-'],
+              ['md', 'A'],
+              ['lg', 'A+'],
+            ].map(([sizeKey, label]) => (
+              <button
+                key={sizeKey}
+                type="button"
+                onClick={() => onChangeFontSize(sizeKey)}
+                className={`rounded px-1.5 py-0.5 text-[11px] font-bold transition ${
+                  fontSize === sizeKey
+                    ? 'bg-[#C6B39A] text-[#280B0F]'
+                    : 'text-[#E5D8CC] hover:bg-white/10'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Single-line DB Status Indicator */}

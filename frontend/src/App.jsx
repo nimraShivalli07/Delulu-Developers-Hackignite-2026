@@ -48,11 +48,18 @@ export default function App() {
   const [authChecking, setAuthChecking] = useState(true)
   const [oauthError, setOauthError] = useState('')
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('correspond_dark') === 'true')
+  const [fontSize, setFontSize] = useState(() => localStorage.getItem('correspond_font_size') || 'md')
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light')
     localStorage.setItem('correspond_dark', String(darkMode))
   }, [darkMode])
+
+  useEffect(() => {
+    const px = fontSize === 'sm' ? '14px' : fontSize === 'lg' ? '18px' : '16px'
+    document.documentElement.style.fontSize = px
+    localStorage.setItem('correspond_font_size', fontSize)
+  }, [fontSize])
 
   // Live 1-second timer tick for SLA countdowns
   const [fetchedAtMs, setFetchedAtMs] = useState(() => Date.now())
@@ -471,6 +478,8 @@ export default function App() {
         onToggleMaskPii={() => setMaskPii((prev) => !prev)}
         darkMode={darkMode}
         onToggleDarkMode={() => setDarkMode((prev) => !prev)}
+        fontSize={fontSize}
+        onChangeFontSize={setFontSize}
         userEmail={user.email}
         onLogout={async () => {
           try {
