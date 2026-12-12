@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { AlertTriangle, CheckCircle2, Clock, Flame, Layers, ShieldBan } from 'lucide-react'
-import { CATEGORY_STYLES, URGENCY_STYLES, formatSlaCountdown } from '../utils'
+import { CATEGORY_STYLES, formatSlaCountdown } from '../utils'
 
 export default function DashboardView({
   tickets,
@@ -7,7 +8,9 @@ export default function DashboardView({
   elapsedSeconds,
   onSelectTicket,
   onNavigateSection,
+  onFilterUrgency,
 }) {
+  const [hoveredUrgency, setHoveredUrgency] = useState(null)
   const total = tickets.length || 1
 
   const overdueTickets = tickets.filter(
@@ -42,15 +45,22 @@ export default function DashboardView({
     count: stats?.by_urgency?.[u.name] ?? tickets.filter((t) => t.urgency === u.name).length,
   }))
   const urgencyTotal = urgencyCounts.reduce((acc, u) => acc + u.count, 0) || 1
-  let cumulativePct = 0
-  const pieStops = urgencyCounts
-    .map((u) => {
-      const start = cumulativePct
-      const slice = (u.count / urgencyTotal) * 100
-      cumulativePct += slice
-      return `${u.color} ${start.toFixed(1)}% ${cumulativePct.toFixed(1)}%`
-    })
-    .join(', ')
+  const radius = 50
+  const circumference = 2 * Math.PI * radius
+  let runningOffset = 0
+  const slices = urgencyCounts.map((u) => {
+    const pct = (u.count / urgencyTotal) * 100
+    const dash = (u.count / urgencyTotal) * circumference
+    const slice = {
+      ...u,
+      pct: Math.round(pct),
+      dash,
+      offset: -runningOffset,
+    }
+    runningOffset += dash
+    return slice
+  })
+  const activeSlice = slices.find((s) => s.name === hoveredUrgency) || null
 
   const urgentWatchlist = [...tickets]
     .filter((t) => t.status !== 'Resolved')
@@ -132,23 +142,78 @@ export default function DashboardView({
               })}
             </div>
 
-            <div className="space-y-2.5">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#61564D]">
-                Urgency Pie Chart
-              </p>
-              <div className="flex items-center gap-4">
-                <div
-                  className="h-28 w-28 shrink-0 rounded-full border border-[#EAE5DD]"
-                  style={{
-                    background: `conic-gradient(${pieStops})`,
-                  }}
-                  title="Urgency Distribution Pie Chart"
-                />
-                <div className="flex-1 space-y-1.5">
-                  {urgencyCounts.map((u) => {
-                    const pct = Math.round((u.count / urgencyTotal) * 100)
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#61564D]">
+                  Urgency Pie Chart
+                </p>
+                <span className="text-[10px] font-medium text-[#7B694E]">
+                  Hover or click slice
+                </span>
+              </div>
+              <div className="flex flex-col items-center gap-4 sm:flex-row">
+                <div className="relative h-36 w-36 shrink-0">
+                  <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90">
+                    <circle
+                      cx="70"
+                      cy="70"
+                      r={radius}
+                      fill="none"
+                      stroke="#EAE5DD"
+                      strokeWidth="22"
+                    />
+                    {slices.map((s) => {
+                      if (s.count === 0) return null
+                      const isActive = hoveredUrgency === s.name
+                      return (
+                        <circle
+                          key={s.name}
+                          cx="70"
+                          cy="70"
+                          r={radius}
+                          fill="none"
+                          stroke={s.color}
+                          strokeWidth={isActive ? 26 : 22}
+                          strokeDasharray={`${s.dash} ${circumference}`}
+                          strokeDashoffset={s.offset}
+                          className="cursor-pointer transition-all duration-200"
+                          style={{
+                            opacity: hoveredUrgency && !isActive ? 0.55 : 1,
+                          }}
+                          onMouseEnter={() => setHoveredUrgency(s.name)}
+                          onMouseLeave={() => setHoveredUrgency(null)}
+                          onClick={() => onFilterUrgency?.(s.name)}
+                        />
+                      )
+                    })}
+                  </svg>
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                    <span className="text-lg font-bold tabular-nums text-[#280B0F]">
+                      {activeSlice ? activeSlice.count : urgencyTotal}
+                    </span>
+                    <span
+                      className="text-[10px] font-bold uppercase tracking-wider"
+                      style={{ color: activeSlice ? activeSlice.color : '#61564D' }}
+                    >
+                      {activeSlice ? `${activeSlice.name} (${activeSlice.pct}%)` : 'Total'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="w-full flex-1 space-y-1.5">
+                  {slices.map((u) => {
+                    const isActive = hoveredUrgency === u.name
                     return (
-                      <div key={u.name} className="flex items-center justify-between text-xs">
+                      <button
+                        key={u.name}
+                        type="button"
+                        onMouseEnter={() => setHoveredUrgency(u.name)}
+                        onMouseLeave={() => setHoveredUrgency(null)}
+                        onClick={() => onFilterUrgency?.(u.name)}
+                        className={`flex w-full items-center justify-between rounded-[6px] px-2 py-1 text-xs transition ${
+                          isActive ? 'bg-[#F2EDE6]' : 'hover:bg-[#FAF9F6]'
+                        }`}
+                      >
                         <span className="inline-flex items-center gap-1.5 font-semibold text-[#280B0F]">
                           <span
                             className="h-2.5 w-2.5 rounded-full"
@@ -157,9 +222,9 @@ export default function DashboardView({
                           {u.name}
                         </span>
                         <span className="font-mono font-bold text-[#61564D]">
-                          {u.count} ({pct}%)
+                          {u.count} ({u.pct}%)
                         </span>
-                      </div>
+                      </button>
                     )
                   })}
                 </div>

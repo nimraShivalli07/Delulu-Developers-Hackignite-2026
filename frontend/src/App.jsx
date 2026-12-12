@@ -557,6 +557,11 @@ export default function App() {
               elapsedSeconds={elapsedSeconds}
               onSelectTicket={(ticket) => setSelectedTicketId(ticket.id)}
               onNavigateSection={setActiveSection}
+              onFilterUrgency={(urg) => {
+                setSelectedUrgency(urg)
+                setActiveKpi('total')
+                setActiveSection('board')
+              }}
             />
           </div>
         ) : activeSection === 'bin' ? (
