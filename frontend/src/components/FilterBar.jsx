@@ -10,6 +10,8 @@ export default function FilterBar({
   onUrgencyChange,
   sortBy,
   onSortChange,
+  duplicatesOnly,
+  onToggleDuplicatesOnly,
   viewMode,
   onViewModeChange,
   totalFiltered,
@@ -19,7 +21,11 @@ export default function FilterBar({
   onExportCsv,
 }) {
   const hasActiveFilters =
-    Boolean(searchQuery) || selectedCategory !== 'All' || selectedUrgency !== 'All' || sortBy !== 'priority'
+    Boolean(searchQuery) ||
+    selectedCategory !== 'All' ||
+    selectedUrgency !== 'All' ||
+    sortBy !== 'least_time' ||
+    duplicatesOnly
 
   return (
     <div className="px-4 pt-4 sm:px-6">
@@ -61,8 +67,9 @@ export default function FilterBar({
                 onChange={(e) => onSortChange(e.target.value)}
                 className="bg-transparent text-xs font-semibold text-[#280B0F] focus:outline-none"
               >
-                <option value="priority">Urgency + Least SLA Time</option>
                 <option value="least_time">Least SLA Time First</option>
+                <option value="priority">Urgency + Least SLA Time</option>
+                <option value="duplicates">Duplicates Blocked First</option>
                 <option value="newest">Newest First</option>
               </select>
             </div>
@@ -149,6 +156,17 @@ export default function FilterBar({
           )}
 
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onToggleDuplicatesOnly}
+              className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                duplicatesOnly
+                  ? 'bg-[#8D3A3C] text-white'
+                  : 'border border-[#EAE5DD] bg-[#FAF9F6] text-[#61564D] hover:bg-[#F2EDE6] hover:text-[#280B0F]'
+              }`}
+            >
+              Duplicates Only
+            </button>
             {hasActiveFilters && (
               <button
                 type="button"

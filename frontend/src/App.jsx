@@ -44,6 +44,7 @@ export default function App() {
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [selectedUrgency, setSelectedUrgency] = useState('All')
   const [sortBy, setSortBy] = useState('least_time')
+  const [duplicatesOnly, setDuplicatesOnly] = useState(false)
   const [viewMode, setViewMode] = useState('kanban')
 
   // Selected ticket ID for drawer
@@ -163,6 +164,9 @@ export default function App() {
       if (selectedUrgency !== 'All' && ticket.urgency !== selectedUrgency) {
         return false
       }
+      if (duplicatesOnly && (ticket.duplicate_count ?? 0) === 0) {
+        return false
+      }
       if (!needle) return true
       return (
         ticket.subject.toLowerCase().includes(needle) ||
@@ -181,6 +185,11 @@ export default function App() {
       if (sortBy === 'least_time') {
         return a.remaining_sla_seconds - b.remaining_sla_seconds
       }
+      if (sortBy === 'duplicates') {
+        const dupDiff = (b.duplicate_count ?? 0) - (a.duplicate_count ?? 0)
+        if (dupDiff !== 0) return dupDiff
+        return a.remaining_sla_seconds - b.remaining_sla_seconds
+      }
       if (sortBy === 'newest') {
         return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
       }
@@ -188,7 +197,7 @@ export default function App() {
       if (rDiff !== 0) return rDiff
       return a.remaining_sla_seconds - b.remaining_sla_seconds
     })
-  }, [tickets, activeSection, searchQuery, selectedCategory, selectedUrgency, sortBy])
+  }, [tickets, activeSection, searchQuery, selectedCategory, selectedUrgency, sortBy, duplicatesOnly])
 
   const handleLoadSample = async () => {
     setLoadingSample(true)
@@ -320,6 +329,8 @@ export default function App() {
           onUrgencyChange={setSelectedUrgency}
           sortBy={sortBy}
           onSortChange={setSortBy}
+          duplicatesOnly={duplicatesOnly}
+          onToggleDuplicatesOnly={() => setDuplicatesOnly((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           totalFiltered={filteredTickets.length}
@@ -329,7 +340,8 @@ export default function App() {
             setSearchQuery('')
             setSelectedCategory('All')
             setSelectedUrgency('All')
-            setSortBy('priority')
+            setSortBy('least_time')
+            setDuplicatesOnly(false)
           }}
           onExportCsv={() => {
             exportTicketsCsv(filteredTickets)
