@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import {
   CheckCircle2,
+  Eye,
+  EyeOff,
   Globe,
   KeyRound,
   Lock,
@@ -23,6 +25,7 @@ export default function LoginScreen({ onLogin }) {
   const [provider, setProvider] = useState('gmail')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [imapHost, setImapHost] = useState('')
   const [imapPort, setImapPort] = useState(993)
   const [limit, setLimit] = useState(8)
@@ -204,13 +207,21 @@ export default function LoginScreen({ onLogin }) {
             <div className="relative">
               <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#7B694E]" />
               <input
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={provider === 'gmail' ? 'xxxx xxxx xxxx xxxx' : 'Enter password'}
-                className="w-full rounded-[6px] border border-[#EAE5DD] bg-[#FAF9F6] py-2 pr-3 pl-9 text-xs text-[#280B0F] focus:border-[#3B1319] focus:bg-white focus:outline-none"
+                className="w-full rounded-[6px] border border-[#EAE5DD] bg-[#FAF9F6] py-2 pr-9 pl-9 text-xs text-[#280B0F] focus:border-[#3B1319] focus:bg-white focus:outline-none"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[#7B694E] hover:text-[#280B0F]"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
             </div>
             {(provider === 'gmail' || provider === 'google') && (
               <p className="mt-1 text-[11px] text-[#61564D]">

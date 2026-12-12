@@ -119,10 +119,14 @@ def test_imap_login(
 ) -> int:
     """Verify IMAP credentials and return total message count in INBOX."""
     host, port = resolve_imap_server(provider, imap_host, imap_port)
+    cleaned_password = password.strip()
+    if (provider or "").strip().lower() in {"gmail", "google", "yahoo"}:
+        # Google/Yahoo App Passwords are often copied as "xxxx xxxx xxxx xxxx"
+        cleaned_password = cleaned_password.replace(" ", "")
     client: Optional[imaplib.IMAP4_SSL] = None
     try:
         client = imaplib.IMAP4_SSL(host, port, timeout=15)
-        client.login(email_address.strip(), password)
+        client.login(email_address.strip(), cleaned_password)
         status, data = client.select("INBOX", readonly=True)
         if status != "OK":
             raise ValueError("Unable to open INBOX folder.")
@@ -149,11 +153,14 @@ def fetch_inbox_emails(
 ) -> List[EmailIngestRequest]:
     """Connect to IMAP INBOX over SSL and fetch the latest `limit` emails."""
     host, port = resolve_imap_server(provider, imap_host, imap_port)
+    cleaned_password = password.strip()
+    if (provider or "").strip().lower() in {"gmail", "google", "yahoo"}:
+        cleaned_password = cleaned_password.replace(" ", "")
     client: Optional[imaplib.IMAP4_SSL] = None
     fetched: List[EmailIngestRequest] = []
     try:
         client = imaplib.IMAP4_SSL(host, port, timeout=20)
-        client.login(email_address.strip(), password)
+        client.login(email_address.strip(), cleaned_password)
         status, _ = client.select("INBOX", readonly=True)
         if status != "OK":
             raise ValueError("Unable to open INBOX folder.")

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CheckCircle2, Download, FileSpreadsheet, Mail, MailPlus, Settings, Upload, X } from 'lucide-react'
+import { CheckCircle2, Download, Eye, EyeOff, FileSpreadsheet, Mail, MailPlus, Settings, Upload, X } from 'lucide-react'
 import { syncMailboxEmails, testMailboxConnection } from '../api'
 import { downloadSampleCsv } from '../utils'
 
@@ -421,6 +421,7 @@ export function ConnectMailboxModal({ open, onClose, defaultEmail, onSynced }) {
   const [provider, setProvider] = useState('gmail')
   const [email, setEmail] = useState(defaultEmail || '')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [imapHost, setImapHost] = useState('')
   const [imapPort, setImapPort] = useState(993)
   const [limit, setLimit] = useState(8)
@@ -528,14 +529,24 @@ export function ConnectMailboxModal({ open, onClose, defaultEmail, onSynced }) {
           className="w-full rounded-lg border border-[#EAE5DD] bg-[#FAF9F6] px-3 py-2 text-xs"
         />
 
-        <input
-          type="password"
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder={provider === 'gmail' ? '16-char Google App Password' : 'Email password / App Password'}
-          className="w-full rounded-lg border border-[#EAE5DD] bg-[#FAF9F6] px-3 py-2 text-xs"
-        />
+        <div className="relative">
+          <input
+            type={showPassword ? 'text' : 'password'}
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder={provider === 'gmail' ? '16-char Google App Password' : 'Email password / App Password'}
+            className="w-full rounded-lg border border-[#EAE5DD] bg-[#FAF9F6] py-2 pr-9 pl-3 text-xs"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[#7B694E] hover:text-[#280B0F]"
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+          >
+            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        </div>
 
         {provider === 'custom' && (
           <div className="grid grid-cols-3 gap-2">
