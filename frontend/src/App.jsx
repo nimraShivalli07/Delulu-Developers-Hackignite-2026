@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertCircle, AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { AlertCircle, CheckCircle2 } from 'lucide-react'
 import {
   checkHealth,
   fetchBinTickets,
@@ -435,26 +435,12 @@ export default function App() {
           onOpenPaste={() => setPasteOpen(true)}
           onOpenUpload={() => setUploadOpen(true)}
           onOpenSla={handleOpenSla}
+          onExportCsv={() => {
+            exportTicketsCsv(filteredTickets)
+            showToast(`Exported ${filteredTickets.length} ticket(s) to CSV`)
+          }}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
-
-        {(stats?.overdue ?? 0) > 0 && (
-          <div className="mx-4 mt-3 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#8D3A3C]/30 bg-[#F6E5E3] px-4 py-2 text-xs text-[#8D3A3C] sm:mx-6">
-            <div className="flex items-center gap-2 font-semibold">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>
-                {stats.overdue} SLA Breach{stats.overdue > 1 ? 'es' : ''} Detected — immediate response recommended.
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleSelectKpi('overdue')}
-              className="rounded-[5px] bg-[#8D3A3C] px-2.5 py-1 text-[11px] font-bold text-white transition hover:opacity-90"
-            >
-              View Overdue First
-            </button>
-          </div>
-        )}
 
         {activeSection !== 'dashboard' && activeSection !== 'bin' && (
           <FilterBar
@@ -475,16 +461,13 @@ export default function App() {
               })
             }}
             activeKpi={activeKpi}
+            onClearKpi={() => handleSelectKpi('total')}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
             totalFiltered={filteredTickets.length}
             showCategoryPills={activeSection === 'board'}
             showViewToggle={activeSection === 'board'}
             onResetFilters={resetAllFilters}
-            onExportCsv={() => {
-              exportTicketsCsv(filteredTickets)
-              showToast(`Exported ${filteredTickets.length} ticket(s) to CSV`)
-            }}
           />
         )}
 

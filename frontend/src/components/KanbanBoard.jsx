@@ -62,7 +62,7 @@ export default function KanbanBoard({
                 </span>
               </div>
 
-              <div className="flex flex-1 min-h-0 flex-col gap-3 overflow-y-auto pr-0.5">
+              <div className="flex flex-1 min-h-0 flex-col gap-4 overflow-y-auto pr-0.5">
                 {columnTickets.length === 0 ? (
                   <div className="flex flex-1 items-center justify-center rounded-[8px] border border-dashed border-[#C6B39A] bg-[#FAF9F6] p-6 text-center text-xs font-medium text-[#61564D]">
                     No tickets in {column}

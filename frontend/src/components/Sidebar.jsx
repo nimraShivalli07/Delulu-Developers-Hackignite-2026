@@ -1,5 +1,7 @@
 import {
   BarChart3,
+  Eye,
+  EyeOff,
   Flame,
   HelpCircle,
   LayoutDashboard,
@@ -7,25 +9,21 @@ import {
   LogOut,
   Moon,
   Receipt,
-  ShieldCheck,
   ShieldAlert,
-  Lock,
-  Eye,
-  EyeOff,
   Sun,
   Trash2,
   X,
 } from 'lucide-react'
 
 const NAV_ITEMS = [
-  { id: 'dashboard', label: 'Dashboard', hint: 'SLA health & pie chart', icon: BarChart3, badgeKey: 'all' },
-  { id: 'board', label: 'Action Board', hint: 'All workflow stages', icon: LayoutDashboard, badgeKey: 'all' },
-  { id: 'urgency', label: 'Urgency Queue', hint: 'Critical → Low priority', icon: Flame, badgeKey: 'urgent' },
-  { id: 'refunds', label: 'Refunds & Timers', hint: 'Least time left first', icon: Receipt, badgeKey: 'refunds' },
-  { id: 'inquiries', label: 'Inquiries & FAQs', hint: 'Password & account help', icon: HelpCircle, badgeKey: 'inquiries' },
-  { id: 'recommendations', label: 'Recommendations', hint: 'Feature ideas & feedback', icon: Lightbulb, badgeKey: 'recommendations' },
-  { id: 'spam', label: 'Spam & Security', hint: 'Link & phishing checks', icon: ShieldAlert, badgeKey: 'spam' },
-  { id: 'bin', label: 'Bin / Trash', hint: 'Deleted tickets & restore', icon: Trash2, badgeKey: 'bin' },
+  { id: 'dashboard', label: 'Dashboard', icon: BarChart3, badgeKey: 'all' },
+  { id: 'board', label: 'Action Board', icon: LayoutDashboard, badgeKey: 'all' },
+  { id: 'urgency', label: 'Urgency Queue', icon: Flame, badgeKey: 'urgent' },
+  { id: 'refunds', label: 'Refunds & Timers', icon: Receipt, badgeKey: 'refunds' },
+  { id: 'inquiries', label: 'Inquiries & FAQs', icon: HelpCircle, badgeKey: 'inquiries' },
+  { id: 'recommendations', label: 'Recommendations', icon: Lightbulb, badgeKey: 'recommendations' },
+  { id: 'spam', label: 'Spam & Security', icon: ShieldAlert, badgeKey: 'spam' },
+  { id: 'bin', label: 'Bin / Trash', icon: Trash2, badgeKey: 'bin' },
 ]
 
 export default function Sidebar({
@@ -43,9 +41,9 @@ export default function Sidebar({
   onCloseMobile,
 }) {
   const content = (
-    <div className="flex h-full w-[248px] flex-col bg-[#3B1319] text-[#F8F1E9]">
+    <div className="flex h-full w-[240px] flex-col bg-[#3B1319] text-[#F8F1E9]">
       {/* Brand Wordmark */}
-      <div className="flex items-center justify-between border-b border-white/10 px-5 py-5">
+      <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
         <div>
           <span className="font-editorial text-xl font-bold tracking-tight text-white">
             Correspond
@@ -66,11 +64,8 @@ export default function Sidebar({
         )}
       </div>
 
-      {/* Navigation Queues */}
-      <nav className="flex-1 space-y-1 px-3 py-4">
-        <p className="px-2.5 pb-1.5 text-[10px] font-bold uppercase tracking-[1.2px] text-[#C6B39A]/80">
-          Queues &amp; Desks
-        </p>
+      {/* Crisp Single-Row Navigation Queues */}
+      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon
           const active = activeSection === item.id
@@ -91,16 +86,7 @@ export default function Sidebar({
             >
               <span className="flex items-center gap-2.5">
                 <Icon className="h-4 w-4 shrink-0" />
-                <span className="flex flex-col">
-                  <span>{item.label}</span>
-                  <span
-                    className={`text-[10px] font-normal ${
-                      active ? 'text-[#280B0F]/75' : 'text-[#C6B39A]/75'
-                    }`}
-                  >
-                    {item.hint}
-                  </span>
-                </span>
+                <span>{item.label}</span>
               </span>
               <span
                 className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
@@ -116,50 +102,40 @@ export default function Sidebar({
         })}
       </nav>
 
-      {/* Security, Theme & Account Controls */}
-      <div className="space-y-2 border-t border-white/10 px-4 py-4">
-        <button
-          type="button"
-          onClick={onToggleDarkMode}
-          className="flex w-full items-center justify-between rounded-[7px] border border-white/15 bg-[#52262B]/60 px-3 py-2 text-xs font-semibold text-[#F8F1E9] transition hover:bg-[#52262B]"
-        >
-          <span className="flex items-center gap-2">
+      {/* Compact Footer Controls */}
+      <div className="space-y-2 border-t border-white/10 px-3.5 py-3.5">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onToggleDarkMode}
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-[6px] border border-white/15 bg-[#52262B]/60 px-2.5 py-1.5 text-[11px] font-semibold text-[#F8F1E9] transition hover:bg-[#52262B]"
+            title="Toggle Dark Mode"
+          >
             {darkMode ? <Sun className="h-3.5 w-3.5 text-[#C6B39A]" /> : <Moon className="h-3.5 w-3.5 text-[#C6B39A]" />}
-            <span>{darkMode ? 'Light Mode' : 'Dark Mode'}</span>
-          </span>
-          <span className="text-[10px] uppercase tracking-wider text-[#C6B39A]">
-            {darkMode ? 'ON' : 'OFF'}
-          </span>
-        </button>
+            <span>{darkMode ? 'Light' : 'Dark'}</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={onToggleMaskPii}
-          className="flex w-full items-center justify-between rounded-[7px] border border-white/15 bg-[#52262B]/60 px-3 py-2 text-xs font-semibold text-[#F8F1E9] transition hover:bg-[#52262B]"
-        >
-          <span className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onToggleMaskPii}
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-[6px] border border-white/15 bg-[#52262B]/60 px-2.5 py-1.5 text-[11px] font-semibold text-[#F8F1E9] transition hover:bg-[#52262B]"
+            title="Mask PII"
+          >
             {maskPii ? <EyeOff className="h-3.5 w-3.5 text-[#C6B39A]" /> : <Eye className="h-3.5 w-3.5 text-[#C6B39A]" />}
-            <span>{maskPii ? 'PII Masked' : 'Mask PII'}</span>
-          </span>
-          <span className="text-[10px] uppercase tracking-wider text-[#C6B39A]">
-            {maskPii ? 'ON' : 'OFF'}
-          </span>
-        </button>
+            <span>{maskPii ? 'Masked' : 'Mask PII'}</span>
+          </button>
+        </div>
 
-        <div className="rounded-[8px] border border-white/10 bg-black/15 p-2.5 text-[11px] text-[#E5D8CC]">
-          <div className="flex items-center gap-1.5 font-semibold text-[#C6B39A]">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            <span>Security &amp; Safety</span>
-          </div>
-          <p className="mt-1 leading-relaxed text-[#E5D8CC]/80">
-            Local SQLite &bull; XSS-safe text rendering &bull; Grounded AI drafts
-          </p>
-          <div className="mt-2 flex items-center gap-1.5 text-[10px] font-semibold">
-            <Lock className="h-3 w-3 text-[#C6B39A]" />
-            <span className={connected ? 'text-[#A9CCB4]' : 'text-red-300'}>
-              {connected ? 'DB: triage.db Connected' : 'Backend Offline'}
-            </span>
-          </div>
+        {/* Single-line DB Status Indicator */}
+        <div className="flex items-center gap-2 px-1 pt-0.5 text-[11px] font-medium">
+          <span
+            className={`h-2 w-2 rounded-full ${
+              connected ? 'bg-[#7FA389]' : 'bg-red-400'
+            }`}
+          />
+          <span className={connected ? 'text-[#E5D8CC]' : 'text-red-300'}>
+            {connected ? 'Local DB Connected' : 'Backend Offline'}
+          </span>
         </div>
 
         <button

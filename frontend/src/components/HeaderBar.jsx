@@ -1,6 +1,9 @@
+import { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  Download,
   Flame,
   Inbox,
   Mail,
@@ -12,47 +15,15 @@ import {
   Upload,
 } from 'lucide-react'
 
-const SECTION_DESCRIPTIONS = {
-  dashboard: {
-    eyebrow: 'EXECUTIVE TRIAGE OVERVIEW',
-    title: 'Operations Dashboard & SLA Health',
-    subtitle: 'Live deadline risk, category mix, urgency breakdown, and closest expiring tickets.',
-  },
-  board: {
-    eyebrow: 'ALL INBOUND TRIAGE',
-    title: 'Smart Email Triage & Action Board',
-    subtitle: 'Sorted by urgency and least remaining SLA time across workflow stages.',
-  },
-  urgency: {
-    eyebrow: 'PRIORITY ESCALATION QUEUE',
-    title: 'Urgency Queue (Critical → High → Medium → Low)',
-    subtitle: 'Active tickets ordered strictly by urgency rank and shortest SLA countdown.',
-  },
-  refunds: {
-    eyebrow: 'BILLING & SLA COUNTDOWN DESK',
-    title: 'Refunds & Timers Queue',
-    subtitle: 'Sorted by least remaining SLA time first so urgent refunds are answered fastest.',
-  },
-  inquiries: {
-    eyebrow: 'CUSTOMER SUPPORT HELPDESK',
-    title: 'Inquiries & Account FAQs',
-    subtitle: 'Password resets, 2FA setup, pricing, and compliance questions ready for reply.',
-  },
-  recommendations: {
-    eyebrow: 'PRODUCT FEEDBACK & IDEAS',
-    title: 'Recommendations & User Suggestions',
-    subtitle: 'Customer feature recommendations and product improvement requests.',
-  },
-  spam: {
-    eyebrow: 'THREAT & RESOURCE INSPECTION',
-    title: 'Spam & Security Quarantine',
-    subtitle: 'Automated URL, domain, and phishing trigger checks with safe plaintext preview.',
-  },
-  bin: {
-    eyebrow: 'RECOVERABLE ARCHIVE',
-    title: 'Bin / Deleted Tickets',
-    subtitle: 'Soft-deleted tickets stored safely in triage.db — restore anytime.',
-  },
+const SECTION_TITLES = {
+  dashboard: 'Operations Dashboard',
+  board: 'Smart Email Triage',
+  urgency: 'Urgency Queue',
+  refunds: 'Refunds & Timers Queue',
+  inquiries: 'Inquiries & FAQs',
+  recommendations: 'Recommendations',
+  spam: 'Spam & Security',
+  bin: 'Bin / Trash',
 }
 
 export default function HeaderBar({
@@ -66,9 +37,30 @@ export default function HeaderBar({
   onOpenPaste,
   onOpenUpload,
   onOpenSla,
+  onExportCsv,
   onOpenMobileMenu,
 }) {
-  const meta = SECTION_DESCRIPTIONS[activeSection] || SECTION_DESCRIPTIONS.board
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef(null)
+
+  useEffect(() => {
+    const onOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false)
+      }
+    }
+    const onEsc = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onOutside)
+    window.addEventListener('keydown', onEsc)
+    return () => {
+      document.removeEventListener('mousedown', onOutside)
+      window.removeEventListener('keydown', onEsc)
+    }
+  }, [])
+
+  const title = SECTION_TITLES[activeSection] || SECTION_TITLES.board
   const criticalHighCount =
     (stats?.by_urgency?.Critical || 0) + (stats?.by_urgency?.High || 0)
   const resolvedCount = stats?.by_status?.Resolved || 0
@@ -90,48 +82,99 @@ export default function HeaderBar({
 
   return (
     <header className="shrink-0 border-b border-[#EAE5DD] bg-[#FAF9F6]">
-      <div className="px-4 py-4 sm:px-6">
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex items-start gap-3">
+      <div className="px-4 py-3.5 sm:px-6">
+        {/* Clean Single-Line Title + Primary CTA + Consolidated Actions Menu */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={onOpenMobileMenu}
-              className="mt-1 rounded-[6px] border border-[#EAE5DD] bg-white p-2 text-[#3B1319] lg:hidden"
+              className="rounded-[6px] border border-[#EAE5DD] bg-white p-1.5 text-[#3B1319] lg:hidden"
               aria-label="Open menu"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[1.2px] text-[#7B694E]">
-                {meta.eyebrow}
-              </p>
-              <h1 className="font-editorial mt-0.5 text-xl font-semibold tracking-tight text-[#280B0F] sm:text-2xl">
-                {meta.title}
-              </h1>
-              <p className="mt-0.5 text-xs text-[#61564D]">{meta.subtitle}</p>
-            </div>
+            <h1 className="font-editorial text-xl font-semibold tracking-tight text-[#280B0F] sm:text-2xl">
+              {title}
+            </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={onOpenConnectMailbox}
-              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#C6B39A] bg-[#F2EDE6] px-3 py-2 text-xs font-semibold text-[#3B1319] transition hover:bg-[#EDE7DE]"
-            >
-              <Mail className="h-3.5 w-3.5 text-[#3B1319]" />
-              Connect Real Email
-            </button>
+          <div className="flex items-center gap-2">
+            {/* Consolidated Actions / Import Dropdown */}
+            <div ref={menuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#EAE5DD] bg-white px-3 py-2 text-xs font-semibold text-[#3B1319] transition hover:bg-[#F2EDE6]"
+              >
+                <span>Actions / Import</span>
+                <ChevronDown className="h-3.5 w-3.5 text-[#7B694E]" />
+              </button>
 
-            <button
-              type="button"
-              onClick={onLoadSample}
-              disabled={loadingSample}
-              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#EAE5DD] bg-white px-3 py-2 text-xs font-semibold text-[#3B1319] transition hover:bg-[#F2EDE6] disabled:opacity-50"
-            >
-              <Inbox className="h-3.5 w-3.5 text-[#7B694E]" />
-              {loadingSample ? 'Loading...' : 'Load Sample Inbox'}
-            </button>
+              {menuOpen && (
+                <div className="absolute right-0 z-40 mt-1.5 w-52 rounded-[8px] border border-[#EAE5DD] bg-white py-1 shadow-lg">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      onOpenConnectMailbox()
+                    }}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-[#280B0F] hover:bg-[#FAF7F2]"
+                  >
+                    <Mail className="h-3.5 w-3.5 text-[#7B694E]" />
+                    Connect Real Email
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loadingSample}
+                    onClick={() => {
+                      setMenuOpen(false)
+                      onLoadSample()
+                    }}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-[#280B0F] hover:bg-[#FAF7F2] disabled:opacity-50"
+                  >
+                    <Inbox className="h-3.5 w-3.5 text-[#7B694E]" />
+                    {loadingSample ? 'Loading Sample...' : 'Load Sample Inbox'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      onOpenUpload()
+                    }}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-[#280B0F] hover:bg-[#FAF7F2]"
+                  >
+                    <Upload className="h-3.5 w-3.5 text-[#7B694E]" />
+                    Upload CSV / JSON
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      onExportCsv()
+                    }}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-[#280B0F] hover:bg-[#FAF7F2]"
+                  >
+                    <Download className="h-3.5 w-3.5 text-[#7B694E]" />
+                    Export CSV
+                  </button>
+                  <div className="my-1 border-t border-[#EAE5DD]" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      onOpenSla()
+                    }}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-[#280B0F] hover:bg-[#FAF7F2]"
+                  >
+                    <Settings className="h-3.5 w-3.5 text-[#7B694E]" />
+                    SLA Settings
+                  </button>
+                </div>
+              )}
+            </div>
 
+            {/* Primary CTA */}
             <button
               type="button"
               onClick={onOpenPaste}
@@ -140,29 +183,11 @@ export default function HeaderBar({
               <MailPlus className="h-3.5 w-3.5" />
               + Paste Email
             </button>
-
-            <button
-              type="button"
-              onClick={onOpenUpload}
-              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#EAE5DD] bg-white px-3 py-2 text-xs font-semibold text-[#3B1319] transition hover:bg-[#F2EDE6]"
-            >
-              <Upload className="h-3.5 w-3.5 text-[#7B694E]" />
-              Upload CSV/JSON
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenSla}
-              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#EAE5DD] bg-white px-3 py-2 text-xs font-semibold text-[#3B1319] transition hover:bg-[#F2EDE6]"
-            >
-              <Settings className="h-3.5 w-3.5 text-[#7B694E]" />
-              SLA Settings
-            </button>
           </div>
         </div>
 
-        {/* 6-Card Interactive KPI Metrics Strip */}
-        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+        {/* Compact Single-Row Horizontal KPI Pills */}
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
           {statCards.map((card) => {
             const Icon = card.icon
             const isSelected = activeKpi === card.key
@@ -172,39 +197,33 @@ export default function HeaderBar({
                 type="button"
                 onClick={() => onSelectKpi(card.key)}
                 aria-pressed={isSelected}
-                className={`flex cursor-pointer items-center justify-between rounded-[8px] border px-3 py-2.5 text-left transition duration-200 hover:-translate-y-0.5 ${
+                className={`flex cursor-pointer items-center justify-between rounded-[7px] border px-3 py-1.5 text-left transition duration-150 hover:-translate-y-0.5 ${
                   card.warn
                     ? isSelected
                       ? 'border-[#8D3A3C] bg-[#F6E5E3] ring-2 ring-[#8D3A3C]/40'
-                      : 'border-[#8D3A3C]/35 bg-[#F6E5E3] hover:border-[#8D3A3C]'
+                      : 'border-[#8D3A3C]/40 bg-[#F6E5E3] hover:border-[#8D3A3C]'
                     : isSelected
                       ? 'border-[#3B1319] bg-[#FAF7F2] ring-2 ring-[#3B1319]/25'
                       : 'border-[#EAE5DD] bg-white hover:border-[#7B694E]'
                 }`}
               >
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#61564D]">
-                    {card.label}
-                  </p>
-                  <p
-                    className={`mt-0.5 text-lg font-bold tabular-nums ${
-                      card.warn ? 'text-[#8D3A3C]' : 'text-[#280B0F]'
+                <div className="flex min-w-0 items-center gap-2">
+                  <Icon
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      card.warn ? 'text-[#8D3A3C]' : 'text-[#7B694E]'
                     }`}
-                  >
-                    {card.value}
-                  </p>
+                  />
+                  <span className="truncate text-[11px] font-bold uppercase tracking-wide text-[#61564D]">
+                    {card.label}
+                  </span>
                 </div>
-                <div
-                  className={`flex h-8 w-8 items-center justify-center rounded-[7px] ${
-                    card.warn
-                      ? 'bg-[#8D3A3C] text-white'
-                      : isSelected
-                        ? 'bg-[#3B1319] text-white'
-                        : 'bg-[#F2EDE6] text-[#3B1319]'
+                <span
+                  className={`ml-2 text-sm font-bold tabular-nums ${
+                    card.warn ? 'text-[#8D3A3C]' : 'text-[#280B0F]'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
-                </div>
+                  {card.value}
+                </span>
               </button>
             )
           })}
