@@ -86,39 +86,7 @@ export default function App() {
   useEffect(() => {
     if (!toast) return
     const timer = setTimeout(() => setToast(null), 4000)
-    const handleMoveToBin = async (ticketId) => {
-    try {
-      await moveTicketToBin(ticketId)
-      setSelectedTicketId(null)
-      await refreshBoard()
-      showToast(`Ticket #${ticketId} moved to Bin`)
-    } catch (err) {
-      showToast(err.message || 'Failed to move ticket to Bin', 'error')
-    }
-  }
-
-  const handleRestoreFromBin = async (ticketId) => {
-    try {
-      await restoreTicketFromBin(ticketId)
-      await refreshBoard()
-      showToast(`Ticket #${ticketId} restored from Bin`)
-    } catch (err) {
-      showToast(err.message || 'Failed to restore ticket', 'error')
-    }
-  }
-
-  if (!user) {
-    return (
-      <LoginScreen
-        onLogin={(u) => {
-          localStorage.setItem('correspond_user', JSON.stringify(u))
-          setUser(u)
-        }}
-      />
-    )
-  }
-
-  return () => clearTimeout(timer)
+    return () => clearTimeout(timer)
   }, [toast])
 
   const refreshBoard = useCallback(async () => {
@@ -156,78 +124,14 @@ export default function App() {
         setConnected(false)
       }
     }, 15000)
-    const handleMoveToBin = async (ticketId) => {
-    try {
-      await moveTicketToBin(ticketId)
-      setSelectedTicketId(null)
-      await refreshBoard()
-      showToast(`Ticket #${ticketId} moved to Bin`)
-    } catch (err) {
-      showToast(err.message || 'Failed to move ticket to Bin', 'error')
-    }
-  }
-
-  const handleRestoreFromBin = async (ticketId) => {
-    try {
-      await restoreTicketFromBin(ticketId)
-      await refreshBoard()
-      showToast(`Ticket #${ticketId} restored from Bin`)
-    } catch (err) {
-      showToast(err.message || 'Failed to restore ticket', 'error')
-    }
-  }
-
-  if (!user) {
-    return (
-      <LoginScreen
-        onLogin={(u) => {
-          localStorage.setItem('correspond_user', JSON.stringify(u))
-          setUser(u)
-        }}
-      />
-    )
-  }
-
-  return () => clearInterval(pollTimer)
+    return () => clearInterval(pollTimer)
   }, [refreshBoard])
 
   useEffect(() => {
     const tick = setInterval(() => {
       setNowMs(Date.now())
     }, 1000)
-    const handleMoveToBin = async (ticketId) => {
-    try {
-      await moveTicketToBin(ticketId)
-      setSelectedTicketId(null)
-      await refreshBoard()
-      showToast(`Ticket #${ticketId} moved to Bin`)
-    } catch (err) {
-      showToast(err.message || 'Failed to move ticket to Bin', 'error')
-    }
-  }
-
-  const handleRestoreFromBin = async (ticketId) => {
-    try {
-      await restoreTicketFromBin(ticketId)
-      await refreshBoard()
-      showToast(`Ticket #${ticketId} restored from Bin`)
-    } catch (err) {
-      showToast(err.message || 'Failed to restore ticket', 'error')
-    }
-  }
-
-  if (!user) {
-    return (
-      <LoginScreen
-        onLogin={(u) => {
-          localStorage.setItem('correspond_user', JSON.stringify(u))
-          setUser(u)
-        }}
-      />
-    )
-  }
-
-  return () => clearInterval(tick)
+    return () => clearInterval(tick)
   }, [])
 
   // Keyboard shortcuts: '/' focuses search, 'Escape' closes drawer or modals
@@ -246,39 +150,7 @@ export default function App() {
       }
     }
     window.addEventListener('keydown', onKeyDown)
-    const handleMoveToBin = async (ticketId) => {
-    try {
-      await moveTicketToBin(ticketId)
-      setSelectedTicketId(null)
-      await refreshBoard()
-      showToast(`Ticket #${ticketId} moved to Bin`)
-    } catch (err) {
-      showToast(err.message || 'Failed to move ticket to Bin', 'error')
-    }
-  }
-
-  const handleRestoreFromBin = async (ticketId) => {
-    try {
-      await restoreTicketFromBin(ticketId)
-      await refreshBoard()
-      showToast(`Ticket #${ticketId} restored from Bin`)
-    } catch (err) {
-      showToast(err.message || 'Failed to restore ticket', 'error')
-    }
-  }
-
-  if (!user) {
-    return (
-      <LoginScreen
-        onLogin={(u) => {
-          localStorage.setItem('correspond_user', JSON.stringify(u))
-          setUser(u)
-        }}
-      />
-    )
-  }
-
-  return () => window.removeEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
   const elapsedSeconds = Math.max(0, Math.floor((nowMs - fetchedAtMs) / 1000))
@@ -320,39 +192,7 @@ export default function App() {
         return false
       }
       if (!needle) return true
-      const handleMoveToBin = async (ticketId) => {
-    try {
-      await moveTicketToBin(ticketId)
-      setSelectedTicketId(null)
-      await refreshBoard()
-      showToast(`Ticket #${ticketId} moved to Bin`)
-    } catch (err) {
-      showToast(err.message || 'Failed to move ticket to Bin', 'error')
-    }
-  }
-
-  const handleRestoreFromBin = async (ticketId) => {
-    try {
-      await restoreTicketFromBin(ticketId)
-      await refreshBoard()
-      showToast(`Ticket #${ticketId} restored from Bin`)
-    } catch (err) {
-      showToast(err.message || 'Failed to restore ticket', 'error')
-    }
-  }
-
-  if (!user) {
-    return (
-      <LoginScreen
-        onLogin={(u) => {
-          localStorage.setItem('correspond_user', JSON.stringify(u))
-          setUser(u)
-        }}
-      />
-    )
-  }
-
-  return (
+      return (
         ticket.subject.toLowerCase().includes(needle) ||
         ticket.sender_email.toLowerCase().includes(needle) ||
         (ticket.sender_name || '').toLowerCase().includes(needle) ||
@@ -543,7 +383,7 @@ export default function App() {
           </div>
         )}
 
-        {activeSection !== 'dashboard' && (
+        {activeSection !== 'dashboard' && activeSection !== 'bin' && (
           <FilterBar
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
