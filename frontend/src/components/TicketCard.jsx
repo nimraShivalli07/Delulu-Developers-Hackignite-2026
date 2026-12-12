@@ -42,6 +42,11 @@ export default function TicketCard({
     <div
       role="button"
       tabIndex={0}
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData('text/plain', String(ticket.id))
+        e.dataTransfer.effectAllowed = 'move'
+      }}
       onClick={() => onSelect(ticket)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {

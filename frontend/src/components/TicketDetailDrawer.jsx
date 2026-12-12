@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import {
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   Hash,
   Mail,
   MessageSquare,
@@ -34,6 +36,7 @@ export default function TicketDetailDrawer({
   const [savingDraft, setSavingDraft] = useState(false)
   const [resolving, setResolving] = useState(false)
   const [updatingUrgency, setUpdatingUrgency] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     if (ticket) {
@@ -334,6 +337,25 @@ export default function TicketDetailDrawer({
             />
 
             <div className="mt-3 flex flex-wrap items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={!draftReply}
+                onClick={async () => {
+                  if (!draftReply) return
+                  try {
+                    await navigator.clipboard.writeText(draftReply)
+                    setCopied(true)
+                    setTimeout(() => setCopied(false), 2000)
+                  } catch {
+                    // ignore clipboard permission errors
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#EAE5DD] bg-[#FAF9F6] px-3.5 py-2 text-xs font-semibold text-[#3B1319] transition hover:bg-[#F2EDE6] disabled:opacity-40"
+              >
+                {copied ? <Check className="h-3.5 w-3.5 text-[#60765B]" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied ? 'Copied!' : 'Copy Reply'}
+              </button>
+
               <button
                 type="button"
                 onClick={handleSaveDraft}

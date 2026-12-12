@@ -24,7 +24,20 @@ export default function KanbanBoard({
           return (
             <section
               key={column}
-              className="flex min-h-[520px] flex-col rounded-[10px] border border-[#EAE5DD] bg-[#F2EDE6]/80 p-3"
+              onDragOver={(e) => {
+                e.preventDefault()
+                e.dataTransfer.dropEffect = 'move'
+              }}
+              onDrop={(e) => {
+                e.preventDefault()
+                const draggedId = Number(e.dataTransfer.getData('text/plain'))
+                if (!draggedId) return
+                const draggedTicket = tickets.find((t) => t.id === draggedId)
+                if (draggedTicket && draggedTicket.status !== column) {
+                  onAdvanceStatus(draggedId, column)
+                }
+              }}
+              className="flex min-h-[520px] flex-col rounded-[10px] border border-[#EAE5DD] bg-[#F2EDE6]/80 p-3 transition"
             >
               <div className="mb-3 flex items-center justify-between px-1">
                 <div className="flex items-center gap-2">
