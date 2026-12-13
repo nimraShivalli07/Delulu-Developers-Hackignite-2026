@@ -39,31 +39,109 @@ body {
   transition: background-color 200ms ease, color 200ms ease;
 }
 
-/* Italian Roast Dark Mode */
+/* Translucent frosted glass layers so the 60 FPS liquid wallpaper shines through */
+.glass-header {
+  background-color: rgba(250, 249, 246, 0.58);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.glass-bar {
+  background-color: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.glass-kanban-col {
+  background-color: rgba(242, 237, 230, 0.44);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.glass-kanban-col-resolved {
+  background-color: rgba(234, 240, 231, 0.52);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.glass-kanban-card {
+  background-color: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.glass-kanban-card:hover {
+  background-color: rgba(250, 247, 242, 0.88);
+}
+
+.glass-empty-box {
+  background-color: rgba(250, 249, 246, 0.42);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.glass-kpi {
+  background-color: rgba(255, 255, 255, 0.66);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* Italian Roast Dark Mode (translucent so live dark liquid wallpaper stays visible) */
 html[data-theme='dark'] body {
-  background-color: #1a070a;
+  background-color: #190609;
   color: #f8f1e9;
+}
+
+html[data-theme='dark'] .glass-header {
+  background-color: rgba(25, 6, 9, 0.56) !important;
+}
+
+html[data-theme='dark'] .glass-bar,
+html[data-theme='dark'] .glass-kpi {
+  background-color: rgba(40, 11, 15, 0.60) !important;
+  color: #f8f1e9 !important;
+}
+
+html[data-theme='dark'] .glass-kanban-col {
+  background-color: rgba(40, 11, 15, 0.48) !important;
+}
+
+html[data-theme='dark'] .glass-kanban-col-resolved {
+  background-color: rgba(38, 52, 40, 0.52) !important;
+}
+
+html[data-theme='dark'] .glass-kanban-card {
+  background-color: rgba(40, 11, 15, 0.68) !important;
+  color: #f8f1e9 !important;
+}
+
+html[data-theme='dark'] .glass-kanban-card:hover {
+  background-color: rgba(59, 19, 25, 0.82) !important;
+}
+
+html[data-theme='dark'] .glass-empty-box {
+  background-color: rgba(25, 6, 9, 0.38) !important;
 }
 
 html[data-theme='dark'] .bg-\[\#F8F6F1\],
 html[data-theme='dark'] .bg-\[\#FAF9F6\] {
-  background-color: #1a070a !important;
+  background-color: rgba(26, 7, 10, 0.78) !important;
 }
 
 html[data-theme='dark'] .bg-white {
-  background-color: #280b0f !important;
+  background-color: rgba(40, 11, 15, 0.86) !important;
   color: #f8f1e9 !important;
 }
 
 html[data-theme='dark'] .bg-\[\#F2EDE6\],
 html[data-theme='dark'] .bg-\[\#F2EDE6\]\/80 {
-  background-color: #321015 !important;
+  background-color: rgba(50, 16, 21, 0.72) !important;
 }
 
 html[data-theme='dark'] .border-\[\#EAE5DD\],
 html[data-theme='dark'] .border-\[\#C6B39A\]\/60,
 html[data-theme='dark'] .border-\[\#C6B39A\]\/70 {
-  border-color: #52262b !important;
+  border-color: rgba(198, 179, 154, 0.22) !important;
 }
 
 html[data-theme='dark'] .text-\[\#280B0F\],
@@ -91,4 +169,97 @@ html[data-theme='dark'] .text-\[\#766D62\] {
 
 .animate-sla-overdue {
   animation: slaFlash 1.4s ease-in-out infinite;
+}
+
+/* 5-second Translucent Welcome Splash & Vapourisation Exit */
+.welcome-backdrop-active {
+  background-color: rgba(248, 246, 241, 0.34);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.welcome-card-surface {
+  background-color: rgba(255, 255, 255, 0.48);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+html[data-theme='dark'] .welcome-backdrop-active {
+  background-color: rgba(25, 6, 9, 0.45);
+}
+
+html[data-theme='dark'] .welcome-card-surface {
+  background-color: rgba(40, 11, 15, 0.62) !important;
+}
+
+@keyframes welcomeEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+.welcome-card-enter {
+  animation: welcomeEnter 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes welcomeProgress {
+  0% {
+    width: 0%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+.welcome-progress-bar {
+  animation: welcomeProgress 5000ms linear forwards;
+}
+
+@keyframes vapouriseBackdrop {
+  0% {
+    background-color: rgba(248, 246, 241, 0.34);
+    backdrop-filter: blur(10px);
+    opacity: 1;
+  }
+  100% {
+    background-color: rgba(248, 246, 241, 0);
+    backdrop-filter: blur(0px);
+    opacity: 0;
+  }
+}
+
+@keyframes vapouriseCard {
+  0% {
+    opacity: 1;
+    transform: translateY(0px) scale(1);
+    filter: blur(0px) brightness(1);
+    letter-spacing: normal;
+  }
+  45% {
+    opacity: 0.72;
+    transform: translateY(-16px) scale(1.04);
+    filter: blur(8px) brightness(1.12);
+    letter-spacing: 0.04em;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-46px) scale(1.14);
+    filter: blur(26px) brightness(1.25);
+    letter-spacing: 0.1em;
+  }
+}
+
+.welcome-backdrop-vapourise {
+  animation: vapouriseBackdrop 950ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.welcome-card-vapourise {
+  animation: vapouriseCard 950ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }

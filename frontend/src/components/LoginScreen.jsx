@@ -217,8 +217,8 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
   }
 
   return (
-    <div className="flex h-screen items-center justify-center overflow-y-auto bg-[#F8F6F1] px-4 py-8 text-[#280B0F]">
-      <div className="w-full max-w-md rounded-[12px] border border-[#EAE5DD] bg-white p-7 shadow-sm">
+    <div className="flex h-screen items-center justify-center overflow-y-auto bg-transparent px-4 py-8 text-[#280B0F]">
+      <div className="glass-bar w-full max-w-md rounded-[12px] border border-[#EAE5DD]/75 p-7 shadow-lg">
         {/* Brand Header */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">

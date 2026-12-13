@@ -42,8 +42,8 @@ export default function KanbanBoard({
               }}
               className={`flex h-full min-h-0 flex-col rounded-[10px] border p-3 transition ${
                 isResolvedHighlighted
-                  ? 'border-[#60765B] bg-[#EAF0E7]/85 ring-2 ring-[#60765B]/45'
-                  : 'border-[#EAE5DD] bg-[#F2EDE6]/80'
+                  ? 'glass-kanban-col-resolved border-[#60765B]/75 ring-2 ring-[#60765B]/45'
+                  : 'glass-kanban-col border-[#EAE5DD]/70'
               }`}
             >
               <div className="mb-3 flex shrink-0 items-center justify-between px-1">
@@ -57,14 +57,14 @@ export default function KanbanBoard({
                     {column}
                   </h2>
                 </div>
-                <span className="inline-flex min-w-[24px] items-center justify-center rounded-full border border-[#EAE5DD] bg-white px-2 py-0.5 text-xs font-bold tabular-nums text-[#3B1319]">
+                <span className="glass-pill inline-flex min-w-[24px] items-center justify-center rounded-full border border-[#EAE5DD]/80 bg-white/75 px-2 py-0.5 text-xs font-bold tabular-nums text-[#3B1319] backdrop-blur-sm">
                   {columnTickets.length}
                 </span>
               </div>
 
               <div className="flex flex-1 min-h-0 flex-col gap-4 overflow-y-auto pr-0.5">
                 {columnTickets.length === 0 ? (
-                  <div className="flex flex-1 items-center justify-center rounded-[8px] border border-dashed border-[#C6B39A] bg-[#FAF9F6] p-6 text-center text-xs font-medium text-[#61564D]">
+                  <div className="glass-empty-box flex flex-1 items-center justify-center rounded-[8px] border border-dashed border-[#C6B39A]/70 p-6 text-center text-xs font-medium text-[#61564D]">
                     No tickets in {column}
                   </div>
                 ) : (

@@ -39,7 +39,7 @@ export default function FilterBar({
 
   return (
     <div className="shrink-0 px-4 pt-3 sm:px-6">
-      <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#EAE5DD] bg-white px-3 py-1.5">
+      <div className="glass-bar flex min-h-[44px] flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#EAE5DD]/75 px-3 py-1.5">
         {/* Left: Search Input + Inline Active Filter Chips */}
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <div className="relative w-full sm:w-64">

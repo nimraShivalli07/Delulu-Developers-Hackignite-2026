@@ -84,7 +84,7 @@ export default function HeaderBar({
   ]
 
   return (
-    <header className="shrink-0 border-b border-[#EAE5DD] bg-[#FAF9F6]">
+    <header className="glass-header shrink-0 border-b border-[#EAE5DD]/75">
       <div className="px-4 py-3.5 sm:px-6">
         {/* Clean Single-Line Title + Primary CTA + Consolidated Actions Menu */}
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -218,7 +218,7 @@ export default function HeaderBar({
                       : 'border-[#8D3A3C]/40 bg-[#F6E5E3] hover:border-[#8D3A3C]'
                     : isSelected
                       ? 'border-[#3B1319] bg-[#FAF7F2] ring-2 ring-[#3B1319]/25'
-                      : 'border-[#EAE5DD] bg-white hover:border-[#7B694E]'
+                      : 'glass-kpi border-[#EAE5DD]/80 hover:border-[#7B694E]'
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2">

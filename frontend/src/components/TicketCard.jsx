@@ -57,7 +57,7 @@ export default function TicketCard({
           onSelect(ticket)
         }
       }}
-      className={`group cursor-pointer rounded-[9px] border border-[#EAE5DD] border-l-4 ${urgencyStyle.border} bg-white p-4 transition duration-200 hover:-translate-y-0.5 hover:bg-[#FAF7F2] focus:ring-2 focus:ring-[#7B694E] focus:outline-none`}
+      className={`glass-kanban-card group cursor-pointer rounded-[9px] border border-[#EAE5DD]/80 border-l-4 ${urgencyStyle.border} p-4 shadow-xs transition duration-200 hover:-translate-y-0.5 focus:ring-2 focus:ring-[#7B694E] focus:outline-none`}
     >
       {/* 1. Top Row: Urgency + Order ID on left, SLA Countdown on right */}
       <div className="flex items-center justify-between gap-2">

@@ -26,6 +26,7 @@ import DashboardView from './components/DashboardView'
 import FilterBar from './components/FilterBar'
 import HeaderBar from './components/HeaderBar'
 import KanbanBoard from './components/KanbanBoard'
+import LiquidBackground from './components/LiquidBackground'
 import LoginScreen from './components/LoginScreen'
 import {
   ConnectMailboxModal,
@@ -36,6 +37,7 @@ import {
 import QueueDeskView from './components/QueueDeskView'
 import Sidebar from './components/Sidebar'
 import TicketDetailDrawer from './components/TicketDetailDrawer'
+import WelcomeSplash from './components/WelcomeSplash'
 import { exportTicketsCsv } from './utils'
 
 export default function App() {
@@ -51,6 +53,8 @@ export default function App() {
 
   const [user, setUser] = useState(null)
   const [authChecking, setAuthChecking] = useState(true)
+  const [showWelcome, setShowWelcome] = useState(true)
+  const handleWelcomeComplete = useCallback(() => setShowWelcome(false), [])
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('correspond_dark') === 'true')
   const [fontSize, setFontSize] = useState(() => localStorage.getItem('correspond_font_size') || 'md')
 
@@ -480,57 +484,56 @@ export default function App() {
     }
   }
 
-  if (authChecking) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-[#F8F6F1] text-xs font-semibold text-[#61564D]">
-        Verifying secure session...
-      </div>
-    )
-  }
-
-  if (!user) {
-    return (
-      <LoginScreen
-        onLogin={async (u, loginToast) => {
-          setUser(u)
-          await refreshBoard()
-          if (loginToast) showToast(loginToast)
-        }}
-      />
-    )
-  }
-
   return (
-    <div className="flex h-screen overflow-hidden bg-[#F8F6F1] text-[#280B0F]">
-      <Sidebar
-        activeSection={activeSection}
-        onSelectSection={setActiveSection}
-        counts={sectionCounts}
-        connected={connected}
-        maskPii={maskPii}
-        onToggleMaskPii={() => setMaskPii((prev) => !prev)}
-        darkMode={darkMode}
-        onToggleDarkMode={() => setDarkMode((prev) => !prev)}
-        fontSize={fontSize}
-        onChangeFontSize={setFontSize}
-        userEmail={user.email}
-        onLogout={async () => {
-          try {
-            await logoutSession()
-          } catch {
-            // ignore
-          }
-          await signOutSupabase()
-          setUser(null)
-          setTickets([])
-          setBinTickets([])
-        }}
-        onDisconnectPurge={handleDisconnectPurge}
-        mobileOpen={mobileMenuOpen}
-        onCloseMobile={() => setMobileMenuOpen(false)}
-      />
+    <div className="relative h-screen w-full overflow-hidden text-[#280B0F]">
+      <LiquidBackground />
+      {showWelcome && <WelcomeSplash onComplete={handleWelcomeComplete} />}
 
-      <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+      {authChecking ? (
+        <div className="relative z-10 flex h-full w-full items-center justify-center bg-transparent text-xs font-semibold text-[#61564D]">
+          Verifying secure session...
+        </div>
+      ) : !user ? (
+        <div className="relative z-10 h-full w-full overflow-hidden">
+          <LoginScreen
+            onLogin={async (u, loginToast) => {
+              setUser(u)
+              await refreshBoard()
+              if (loginToast) showToast(loginToast)
+            }}
+          />
+        </div>
+      ) : (
+        <div className="relative z-10 flex h-full w-full overflow-hidden bg-transparent">
+          <Sidebar
+            activeSection={activeSection}
+            onSelectSection={setActiveSection}
+            counts={sectionCounts}
+            connected={connected}
+            maskPii={maskPii}
+            onToggleMaskPii={() => setMaskPii((prev) => !prev)}
+            darkMode={darkMode}
+            onToggleDarkMode={() => setDarkMode((prev) => !prev)}
+            fontSize={fontSize}
+            onChangeFontSize={setFontSize}
+            userEmail={user.email}
+            onLogout={async () => {
+              try {
+                await logoutSession()
+              } catch {
+                // ignore
+              }
+              await signOutSupabase()
+              setUser(null)
+              setTickets([])
+              setBinTickets([])
+            }}
+            onDisconnectPurge={handleDisconnectPurge}
+            mobileOpen={mobileMenuOpen}
+            onCloseMobile={() => setMobileMenuOpen(false)}
+          />
+
+          <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
         <HeaderBar
           activeSection={activeSection}
           activeKpi={activeKpi}
@@ -718,6 +721,8 @@ export default function App() {
             <CheckCircle2 className="h-4 w-4 shrink-0 text-[#C6B39A]" />
           )}
           <span>{toast.message}</span>
+        </div>
+      )}
         </div>
       )}
     </div>
