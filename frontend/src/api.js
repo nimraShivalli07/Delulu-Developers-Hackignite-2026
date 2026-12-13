@@ -107,6 +107,14 @@ export function patchTicket(ticketId, payload) {
   })
 }
 
+export function sendTicketReply(ticketId, payload) {
+  return request(`/api/tickets/${ticketId}/reply`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
 export function fetchBinTickets() {
   return request('/api/bin')
 }

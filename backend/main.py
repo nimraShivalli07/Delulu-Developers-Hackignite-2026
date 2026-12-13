@@ -17,6 +17,7 @@ from imap_service import fetch_inbox_emails, resolve_imap_server, test_imap_logi
 from mail_tm_service import fetch_mail_tm_messages, provision_mail_tm_account
 from oauth_service import revoke_and_purge_user_data
 from sample_data import build_sample_emails
+from smtp_service import send_smtp_reply
 from schemas import (
     AssistantChatRequest,
     AssistantChatResponse,
@@ -31,6 +32,7 @@ from schemas import (
     SupabaseLoginRequest,
     TicketOut,
     TicketPatchRequest,
+    TicketReplyRequest,
 )
 from supabase_auth_service import get_supabase_config, verify_supabase_access_token
 from security import (
@@ -704,6 +706,91 @@ def list_tickets(
         )
     )
     return serialized
+
+
+@app.post("/api/tickets/{ticket_id}/reply")
+def send_ticket_reply(
+    ticket_id: int,
+    payload: TicketReplyRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Send a real email reply via SMTP using the user's connected mailbox (when available),
+    append the outbound message to the ticket thread, and optionally mark the ticket Resolved.
+    """
+    ticket = (
+        db.query(Ticket)
+        .filter(Ticket.id == ticket_id, Ticket.user_id == current_user.id)
+        .first()
+    )
+    if ticket is None:
+        raise HTTPException(status_code=404, detail=f"Ticket {ticket_id} not found")
+
+    reply_body = payload.body.strip()
+    if not reply_body:
+        raise HTTPException(status_code=400, detail="Reply body cannot be empty")
+
+    acct = (
+        db.query(EmailAccount)
+        .filter(EmailAccount.user_id == current_user.id, EmailAccount.provider == "imap")
+        .order_by(EmailAccount.updated_at.desc())
+        .first()
+    )
+
+    delivery_mode = "recorded_local"
+    if acct is not None:
+        raw_pwd = decrypt_secret(acct.encrypted_imap_password)
+        if not raw_pwd:
+            raise HTTPException(status_code=400, detail="Stored mailbox credentials are missing.")
+        latest_ext_id = None
+        for m in reversed(ticket.messages or []):
+            if m.external_message_id:
+                latest_ext_id = m.external_message_id
+                break
+        try:
+            send_smtp_reply(
+                from_email=acct.email_address,
+                password=raw_pwd,
+                to_email=ticket.sender_email,
+                subject=ticket.subject,
+                body=reply_body,
+                provider=acct.provider,
+                imap_host=acct.imap_host,
+                reply_to_message_id=latest_ext_id,
+            )
+            delivery_mode = "smtp_sent"
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    outbound_msg = Message(
+        ticket_id=ticket.id,
+        sender_email=acct.email_address if acct else current_user.email,
+        subject=ticket.subject if ticket.subject.lower().startswith("re:") else f"Re: {ticket.subject}",
+        body=reply_body,
+        received_at=now_iso,
+        is_duplicate=False,
+        external_message_id=f"outbound:{ticket.id}:{now_iso}",
+    )
+    db.add(outbound_msg)
+    ticket.draft_reply = reply_body
+    if payload.resolve_ticket:
+        ticket.status = "Resolved"
+    ticket.updated_at = now_iso
+    db.commit()
+    db.refresh(ticket)
+
+    write_audit_log(
+        db,
+        current_user.id,
+        "ticket_reply",
+        f"Replied to ticket #{ticket.id} ({ticket.sender_email}) via {delivery_mode}",
+    )
+    return {
+        "delivery_mode": delivery_mode,
+        "ticket": serialize_ticket(ticket),
+    }
 
 
 @app.patch("/api/tickets/{ticket_id}", response_model=TicketOut)

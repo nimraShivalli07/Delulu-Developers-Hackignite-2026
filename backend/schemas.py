@@ -105,6 +105,13 @@ class TicketPatchRequest(BaseModel):
     draft_reply: Optional[str] = None
 
 
+class TicketReplyRequest(BaseModel):
+    """Payload for sending a real email reply to the ticket sender."""
+
+    body: str = Field(..., min_length=1)
+    resolve_ticket: bool = True
+
+
 class SlaConfigPayload(BaseModel):
     """SLA hours configuration keyed by rule name."""
 

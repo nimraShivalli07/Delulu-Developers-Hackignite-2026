@@ -33,6 +33,7 @@ export default function TicketDetailDrawer({
   maskPii,
   onClose,
   onPatchTicket,
+  onSendReply,
   onMoveToBin,
 }) {
   const [draftReply, setDraftReply] = useState('')
@@ -78,11 +79,15 @@ export default function TicketDetailDrawer({
   const handleApproveAndResolve = async () => {
     setResolving(true)
     try {
-      await onPatchTicket(
-        ticket.id,
-        { draft_reply: draftReply, status: 'Resolved' },
-        'Ticket approved & resolved'
-      )
+      if (onSendReply && draftReply.trim()) {
+        await onSendReply(ticket.id, { body: draftReply.trim(), resolve_ticket: true })
+      } else {
+        await onPatchTicket(
+          ticket.id,
+          { draft_reply: draftReply, status: 'Resolved' },
+          'Ticket approved & resolved'
+        )
+      }
     } finally {
       setResolving(false)
     }

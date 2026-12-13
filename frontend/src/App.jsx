@@ -14,6 +14,7 @@ import {
   moveTicketToBin,
   patchTicket,
   restoreTicketFromBin,
+  sendTicketReply,
   supabaseLogin,
   syncInboxNow,
   updateSlaConfig,
@@ -421,6 +422,29 @@ export default function App() {
     }
   }
 
+  const handleSendReply = async (ticketId, payload) => {
+    try {
+      const res = await sendTicketReply(ticketId, payload)
+      await refreshBoard()
+      if (res.delivery_mode === 'smtp_sent') {
+        showToast(
+          payload.resolve_ticket
+            ? `Email reply sent to ${res.ticket.sender_email} & ticket resolved!`
+            : `Email reply sent to ${res.ticket.sender_email}!`
+        )
+      } else {
+        showToast(
+          payload.resolve_ticket
+            ? 'Reply saved to thread & ticket resolved (connect an email account to send real outbound emails).'
+            : 'Reply saved to thread (connect an email account to send real outbound emails).'
+        )
+      }
+    } catch (err) {
+      showToast(err.message || 'Failed to send reply', 'error')
+      throw err
+    }
+  }
+
   const handlePatchTicket = async (ticketId, payload, successMsg) => {
     try {
       await patchTicket(ticketId, payload)
@@ -672,6 +696,7 @@ export default function App() {
         maskPii={maskPii}
         onClose={() => setSelectedTicketId(null)}
         onPatchTicket={handlePatchTicket}
+        onSendReply={handleSendReply}
         onMoveToBin={handleMoveToBin}
       />
 
