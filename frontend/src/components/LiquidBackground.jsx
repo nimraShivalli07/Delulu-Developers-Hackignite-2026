@@ -146,8 +146,16 @@ export default function LiquidBackground() {
       }
     }
 
-    const onPointerMove = (e) => disturbLiquid(e.clientX, e.clientY)
+    const onPointerMove = (e) => {
+      if (e.target && typeof e.target.closest === 'function' && e.target.closest('[data-sidebar-panel="true"]')) {
+        return
+      }
+      disturbLiquid(e.clientX, e.clientY)
+    }
     const onTouchMove = (e) => {
+      if (e.target && typeof e.target.closest === 'function' && e.target.closest('[data-sidebar-panel="true"]')) {
+        return
+      }
       if (e.touches && e.touches[0]) {
         disturbLiquid(e.touches[0].clientX, e.touches[0].clientY)
       }

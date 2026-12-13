@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   BarChart3,
   Eye,
@@ -16,6 +16,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
+import SidebarPatternCanvas from './SidebarPatternCanvas'
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: BarChart3, badgeKey: 'all' },
@@ -46,10 +47,17 @@ export default function Sidebar({
   onCloseMobile,
 }) {
   const [confirmPurge, setConfirmPurge] = useState(false)
+  const sidebarRef = useRef(null)
   const content = (
-    <div className="flex h-full w-[240px] flex-col bg-[#3B1319] text-[#F8F1E9]">
+    <div
+      ref={sidebarRef}
+      data-sidebar-panel="true"
+      className="relative flex h-full w-[240px] flex-col overflow-hidden bg-[#3B1319] text-[#F8F1E9]"
+    >
+      <SidebarPatternCanvas containerRef={sidebarRef} />
+
       {/* Brand Wordmark */}
-      <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+      <div className="relative z-10 flex items-center justify-between border-b border-white/10 px-5 py-4">
         <div>
           <span className="font-editorial text-xl font-bold tracking-tight text-white">
             Correspond IQ
@@ -71,7 +79,7 @@ export default function Sidebar({
       </div>
 
       {/* Crisp Single-Row Navigation Queues */}
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+      <nav className="relative z-10 flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon
           const active = activeSection === item.id
@@ -109,7 +117,7 @@ export default function Sidebar({
       </nav>
 
       {/* Compact Footer Controls */}
-      <div className="space-y-2 border-t border-white/10 px-3.5 py-3.5">
+      <div className="relative z-10 space-y-2 border-t border-white/10 px-3.5 py-3.5">
         <div className="flex items-center gap-1.5">
           <button
             type="button"

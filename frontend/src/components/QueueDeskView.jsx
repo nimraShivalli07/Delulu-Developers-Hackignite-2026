@@ -39,7 +39,7 @@ export default function QueueDeskView({
   if (sorted.length === 0) {
     return (
       <div className="px-4 py-8 sm:px-6">
-        <div className="rounded-[10px] border border-dashed border-[#C6B39A] bg-white p-10 text-center">
+        <div className="glass-empty-box rounded-[10px] border border-dashed border-[#C6B39A]/70 p-10 text-center">
           <p className="font-editorial text-lg font-semibold text-[#280B0F]">
             No emails in this queue
           </p>
@@ -74,7 +74,7 @@ export default function QueueDeskView({
                   onSelectTicket(ticket)
                 }
               }}
-              className={`cursor-pointer rounded-[9px] border border-[#EAE5DD] border-l-4 ${urgencyStyle.border} bg-white p-4 transition hover:bg-[#FAF7F2]`}
+              className={`glass-kanban-card cursor-pointer rounded-[9px] border border-[#EAE5DD]/80 border-l-4 ${urgencyStyle.border} p-4 shadow-xs transition duration-200 hover:-translate-y-0.5`}
             >
               {/* 1. Top Row: Urgency + Order ID on left, SLA timer on right */}
               <div className="flex items-center justify-between gap-2">

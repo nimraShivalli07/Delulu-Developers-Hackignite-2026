@@ -72,7 +72,7 @@ export default function DashboardView({
     <div className="space-y-5 px-4 py-4 sm:px-6">
       {/* Top Row: SLA Health + Category Breakdown */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className="rounded-[10px] border border-[#EAE5DD] bg-white p-5">
+        <section className="glass-bar rounded-[10px] border border-[#EAE5DD]/75 p-5 shadow-xs">
           <div className="flex items-center justify-between border-b border-[#EAE5DD] pb-3">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[1.2px] text-[#7B694E]">
@@ -108,7 +108,7 @@ export default function DashboardView({
           </div>
         </section>
 
-        <section className="rounded-[10px] border border-[#EAE5DD] bg-white p-5">
+        <section className="glass-bar rounded-[10px] border border-[#EAE5DD]/75 p-5 shadow-xs">
           <div className="flex items-center justify-between border-b border-[#EAE5DD] pb-3">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[1.2px] text-[#7B694E]">
@@ -236,7 +236,7 @@ export default function DashboardView({
       </div>
 
       {/* Bottom Row: Top Expiring / Overdue Watchlist */}
-      <section className="rounded-[10px] border border-[#EAE5DD] bg-white p-5">
+      <section className="glass-bar rounded-[10px] border border-[#EAE5DD]/75 p-5 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EAE5DD] pb-3">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[1.2px] text-[#7B694E]">
@@ -286,7 +286,7 @@ export default function DashboardView({
                       onSelectTicket(t)
                     }
                   }}
-                  className="cursor-pointer rounded-[8px] border border-[#EAE5DD] bg-[#FAF9F6] p-3.5 transition hover:bg-[#F2EDE6]"
+                  className="glass-kanban-card cursor-pointer rounded-[8px] border border-[#EAE5DD]/75 p-3.5 transition"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-[#3B1319]">

@@ -214,10 +214,10 @@ export default function HeaderBar({
                 className={`flex cursor-pointer items-center justify-between rounded-[7px] border px-3 py-1.5 text-left transition duration-150 hover:-translate-y-0.5 ${
                   card.warn
                     ? isSelected
-                      ? 'border-[#8D3A3C] bg-[#F6E5E3] ring-2 ring-[#8D3A3C]/40'
-                      : 'border-[#8D3A3C]/40 bg-[#F6E5E3] hover:border-[#8D3A3C]'
+                      ? 'glass-kpi-warn border-[#8D3A3C] ring-2 ring-[#8D3A3C]/40'
+                      : 'glass-kpi-warn border-[#8D3A3C]/45 hover:border-[#8D3A3C]'
                     : isSelected
-                      ? 'border-[#3B1319] bg-[#FAF7F2] ring-2 ring-[#3B1319]/25'
+                      ? 'glass-kpi-active border-[#3B1319] ring-2 ring-[#3B1319]/25'
                       : 'glass-kpi border-[#EAE5DD]/80 hover:border-[#7B694E]'
                 }`}
               >

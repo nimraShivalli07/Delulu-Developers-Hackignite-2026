@@ -20,10 +20,10 @@ export default function CompactListView({
 }) {
   return (
     <div className="px-4 py-4 sm:px-6">
-      <div className="overflow-hidden rounded-[9px] border border-[#EAE5DD] bg-white">
+      <div className="glass-bar overflow-hidden rounded-[9px] border border-[#EAE5DD]/75 shadow-xs">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-[#EAE5DD] text-left text-xs">
-            <thead className="bg-[#FAF9F6] text-[11px] font-bold uppercase tracking-wider text-[#61564D]">
+          <table className="min-w-full divide-y divide-[#EAE5DD]/75 text-left text-xs">
+            <thead className="bg-[#FAF9F6]/55 text-[11px] font-bold uppercase tracking-wider text-[#61564D] backdrop-blur-sm">
               <tr>
                 <th className="px-4 py-3">Urgency</th>
                 <th className="px-4 py-3">Ticket &amp; Summary</th>
@@ -65,7 +65,7 @@ export default function CompactListView({
                     <tr
                       key={ticket.id}
                       onClick={() => onSelectTicket(ticket)}
-                      className="cursor-pointer transition hover:bg-[#FAF7F2]"
+                      className="cursor-pointer transition hover:bg-[#FAF7F2]/60"
                     >
                       <td className="px-4 py-3 whitespace-nowrap">
                         <span

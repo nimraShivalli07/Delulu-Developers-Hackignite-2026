@@ -81,9 +81,21 @@ body {
 }
 
 .glass-kpi {
-  background-color: rgba(255, 255, 255, 0.66);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background-color: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.glass-kpi-active {
+  background-color: rgba(250, 247, 242, 0.76);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.glass-kpi-warn {
+  background-color: rgba(246, 229, 227, 0.66);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 /* Italian Roast Dark Mode (translucent so live dark liquid wallpaper stays visible) */
@@ -98,7 +110,17 @@ html[data-theme='dark'] .glass-header {
 
 html[data-theme='dark'] .glass-bar,
 html[data-theme='dark'] .glass-kpi {
-  background-color: rgba(40, 11, 15, 0.60) !important;
+  background-color: rgba(40, 11, 15, 0.56) !important;
+  color: #f8f1e9 !important;
+}
+
+html[data-theme='dark'] .glass-kpi-active {
+  background-color: rgba(59, 19, 25, 0.72) !important;
+  color: #f8f1e9 !important;
+}
+
+html[data-theme='dark'] .glass-kpi-warn {
+  background-color: rgba(141, 58, 60, 0.34) !important;
   color: #f8f1e9 !important;
 }
 

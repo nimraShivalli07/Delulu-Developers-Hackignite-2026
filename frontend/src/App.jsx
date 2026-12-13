@@ -606,13 +606,13 @@ export default function App() {
         ) : activeSection === 'bin' ? (
           <div className="flex-1 min-h-0 space-y-3 overflow-y-auto px-4 py-4 sm:px-6">
             {binTickets.length === 0 ? (
-              <div className="rounded-[10px] border border-dashed border-[#C6B39A] bg-white p-10 text-center text-xs text-[#61564D]">
+              <div className="glass-empty-box rounded-[10px] border border-dashed border-[#C6B39A]/70 p-10 text-center text-xs text-[#61564D]">
                 Bin is empty. Deleted tickets appear here and can be restored anytime.
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 {binTickets.map((t) => (
-                  <div key={t.id} className="rounded-[9px] border border-[#EAE5DD] bg-white p-4">
+                  <div key={t.id} className="glass-kanban-card rounded-[9px] border border-[#EAE5DD]/80 p-4 shadow-xs">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-[#8D3A3C]">#{t.id} &bull; {t.category} &bull; {t.urgency}</span>
                       <button
