@@ -10,6 +10,7 @@ import {
   MailPlus,
   Menu,
   RefreshCw,
+  Send,
   Settings,
   ShieldBan,
   TrendingUp,
@@ -37,6 +38,7 @@ export default function HeaderBar({
   onSyncInboxNow,
   onLoadSample,
   onOpenConnectMailbox,
+  onOpenCompose,
   onOpenPaste,
   onOpenUpload,
   onOpenSla,
@@ -187,6 +189,16 @@ export default function HeaderBar({
                 </div>
               )}
             </div>
+
+            {/* Compose Live Email CTA */}
+            <button
+              type="button"
+              onClick={onOpenCompose}
+              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#3B1319]/25 bg-white/80 px-3 py-2 text-xs font-semibold text-[#3B1319] transition hover:bg-[#FAF7F2]"
+            >
+              <Send className="h-3.5 w-3.5" />
+              Compose
+            </button>
 
             {/* Primary CTA */}
             <button

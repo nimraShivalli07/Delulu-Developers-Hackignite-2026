@@ -115,6 +115,14 @@ export function sendTicketReply(ticketId, payload) {
   })
 }
 
+export function composeEmail(payload) {
+  return request('/api/emails/compose', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
 export function fetchBinTickets() {
   return request('/api/bin')
 }

@@ -112,6 +112,14 @@ class TicketReplyRequest(BaseModel):
     resolve_ticket: bool = True
 
 
+class ComposeEmailRequest(BaseModel):
+    """Payload for composing and sending a brand-new outbound email."""
+
+    to_email: str = Field(..., min_length=3)
+    subject: str = Field(..., min_length=1)
+    body: str = Field(..., min_length=1)
+
+
 class SlaConfigPayload(BaseModel):
     """SLA hours configuration keyed by rule name."""
 

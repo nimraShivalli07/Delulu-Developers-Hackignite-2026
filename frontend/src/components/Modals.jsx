@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, CheckCircle2, Download, Eye, EyeOff, FileSpreadsheet, Mail, MailPlus, Settings, Upload, X } from 'lucide-react'
-import { syncMailboxEmails, testMailboxConnection } from '../api'
+import { AlertTriangle, CheckCircle2, Download, Eye, EyeOff, FileSpreadsheet, Mail, MailPlus, Send, Settings, Upload, X } from 'lucide-react'
+import { composeEmail, syncMailboxEmails, testMailboxConnection } from '../api'
 import { downloadSampleCsv } from '../utils'
 
 function ModalShell({ title, subtitle, icon: Icon, onClose, children }) {
@@ -588,6 +588,105 @@ export function ConnectMailboxModal({ open, onClose, defaultEmail, onSynced }) {
           </div>
         </form>
       </div>
+    </ModalShell>
+  )
+}
+
+export function ComposeEmailModal({ open, onClose, onSent }) {
+  const [toEmail, setToEmail] = useState('')
+  const [subject, setSubject] = useState('')
+  const [body, setBody] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+
+  if (!open) return null
+
+  const handleSend = async (e) => {
+    e.preventDefault()
+    setError('')
+    setSending(true)
+    try {
+      const res = await composeEmail({
+        to_email: toEmail.trim(),
+        subject: subject.trim(),
+        body: body.trim(),
+      })
+      setToEmail('')
+      setSubject('')
+      setBody('')
+      onSent?.(res)
+      onClose()
+    } catch (err) {
+      setError(err.message || 'Failed to send email')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <ModalShell
+      title="Compose Email"
+      subtitle="Send a live email from your connected account"
+      icon={Send}
+      onClose={onClose}
+    >
+      <form onSubmit={handleSend} className="space-y-3">
+        {error && (
+          <div className="rounded-lg border border-[#8D3A3C]/30 bg-[#F6E5E3] px-3 py-2 text-xs font-semibold text-[#8D3A3C]">
+            {error}
+          </div>
+        )}
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-[#3B1319]">To</label>
+          <input
+            type="email"
+            required
+            value={toEmail}
+            onChange={(e) => setToEmail(e.target.value)}
+            placeholder="recipient@example.com"
+            className="w-full rounded-lg border border-[#EAE5DD] bg-[#FAF9F6] px-3 py-2 text-xs focus:border-[#3B1319] focus:bg-white focus:outline-none"
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-[#3B1319]">Subject</label>
+          <input
+            type="text"
+            required
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            placeholder="Subject line"
+            className="w-full rounded-lg border border-[#EAE5DD] bg-[#FAF9F6] px-3 py-2 text-xs focus:border-[#3B1319] focus:bg-white focus:outline-none"
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-[#3B1319]">Message</label>
+          <textarea
+            rows={6}
+            required
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder="Write your email message..."
+            className="w-full rounded-lg border border-[#EAE5DD] bg-[#FAF9F6] p-3 text-xs leading-relaxed focus:border-[#3B1319] focus:bg-white focus:outline-none"
+          />
+        </div>
+        <div className="flex justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg border border-[#EAE5DD] px-3.5 py-2 text-xs font-semibold text-[#3B1319]"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={sending}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#3B1319] px-4 py-2 text-xs font-semibold text-white hover:bg-[#52262B] disabled:opacity-50"
+          >
+            <Send className="h-3.5 w-3.5" />
+            {sending ? 'Sending...' : 'Send Email'}
+          </button>
+        </div>
+      </form>
     </ModalShell>
   )
 }

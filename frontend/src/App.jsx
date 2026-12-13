@@ -30,6 +30,7 @@ import KanbanBoard from './components/KanbanBoard'
 import LiquidBackground from './components/LiquidBackground'
 import LoginScreen from './components/LoginScreen'
 import {
+  ComposeEmailModal,
   ConnectMailboxModal,
   PasteEmailModal,
   SlaSettingsModal,
@@ -94,6 +95,7 @@ export default function App() {
 
   // Modals
   const [connectOpen, setConnectOpen] = useState(false)
+  const [composeOpen, setComposeOpen] = useState(false)
   const [pasteOpen, setPasteOpen] = useState(false)
   const [uploadOpen, setUploadOpen] = useState(false)
   const [slaOpen, setSlaOpen] = useState(false)
@@ -568,6 +570,7 @@ export default function App() {
           onSyncInboxNow={handleSyncInboxNow}
           onLoadSample={handleLoadSample}
           onOpenConnectMailbox={() => setConnectOpen(true)}
+          onOpenCompose={() => setComposeOpen(true)}
           onOpenPaste={() => setPasteOpen(true)}
           onOpenUpload={() => setUploadOpen(true)}
           onOpenSla={handleOpenSla}
@@ -711,6 +714,12 @@ export default function App() {
             `Synced ${res.processed} real email(s) from ${syncedEmail}: ${res.created_tickets} created, ${res.escalated_follow_ups} escalated, ${res.duplicates_prevented} duplicate(s) blocked.`
           )
         }}
+      />
+
+      <ComposeEmailModal
+        open={composeOpen}
+        onClose={() => setComposeOpen(false)}
+        onSent={(res) => showToast(`Email sent to ${res.to_email}!`)}
       />
 
       <PasteEmailModal

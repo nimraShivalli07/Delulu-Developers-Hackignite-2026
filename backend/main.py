@@ -17,11 +17,12 @@ from imap_service import fetch_inbox_emails, resolve_imap_server, test_imap_logi
 from mail_tm_service import fetch_mail_tm_messages, provision_mail_tm_account
 from oauth_service import revoke_and_purge_user_data
 from sample_data import build_sample_emails
-from smtp_service import send_smtp_reply
+from smtp_service import send_smtp_email, send_smtp_reply
 from schemas import (
     AssistantChatRequest,
     AssistantChatResponse,
     BulkUploadResponse,
+    ComposeEmailRequest,
     EmailIngestRequest,
     EmailVerifyRequest,
     ImapLoginRequest,
@@ -706,6 +707,57 @@ def list_tickets(
         )
     )
     return serialized
+
+
+@app.post("/api/emails/compose")
+def compose_and_send_email(
+    payload: ComposeEmailRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Compose and send a brand-new live email via the user's connected SMTP mailbox."""
+    acct = (
+        db.query(EmailAccount)
+        .filter(EmailAccount.user_id == current_user.id, EmailAccount.provider == "imap")
+        .order_by(EmailAccount.updated_at.desc())
+        .first()
+    )
+    if acct is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Connect your real email account (Actions / Import → Connect Email Account) to send live emails.",
+        )
+
+    raw_pwd = decrypt_secret(acct.encrypted_imap_password)
+    if not raw_pwd:
+        raise HTTPException(status_code=400, detail="Stored mailbox credentials are missing.")
+
+    try:
+        send_smtp_email(
+            from_email=acct.email_address,
+            password=raw_pwd,
+            to_email=payload.to_email,
+            subject=payload.subject,
+            body=payload.body,
+            provider=acct.provider,
+            imap_host=acct.imap_host,
+            is_reply=False,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    write_audit_log(
+        db,
+        current_user.id,
+        "compose_email",
+        f"Sent email to {payload.to_email} ({payload.subject})",
+    )
+    return {
+        "status": "sent",
+        "from_email": acct.email_address,
+        "to_email": payload.to_email,
+        "subject": payload.subject,
+    }
 
 
 @app.post("/api/tickets/{ticket_id}/reply")

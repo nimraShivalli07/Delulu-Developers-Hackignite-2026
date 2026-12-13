@@ -39,7 +39,7 @@ def resolve_smtp_server(
     raise ValueError("Unable to determine outbound mail server for this account.")
 
 
-def send_smtp_reply(
+def send_smtp_email(
     from_email: str,
     password: str,
     to_email: str,
@@ -48,8 +48,9 @@ def send_smtp_reply(
     provider: Optional[str] = None,
     imap_host: Optional[str] = None,
     reply_to_message_id: Optional[str] = None,
+    is_reply: bool = False,
 ) -> None:
-    """Send an actual email reply over encrypted SMTP (SSL 465 or STARTTLS 587)."""
+    """Send an email over encrypted SMTP (SSL 465 or STARTTLS 587)."""
     detected = provider if provider and provider != "imap" else detect_provider_from_email(from_email)
     host, port, use_ssl = resolve_smtp_server(detected, from_email, imap_host)
     cleaned_password = _normalize_password(detected, password)
@@ -58,7 +59,10 @@ def send_smtp_reply(
     msg["From"] = from_email.strip()
     msg["To"] = to_email.strip()
     clean_subj = (subject or "").strip() or "Support Follow-up"
-    msg["Subject"] = clean_subj if clean_subj.lower().startswith("re:") else f"Re: {clean_subj}"
+    if is_reply and not clean_subj.lower().startswith("re:"):
+        msg["Subject"] = f"Re: {clean_subj}"
+    else:
+        msg["Subject"] = clean_subj
     if reply_to_message_id and "@" in reply_to_message_id and not reply_to_message_id.startswith(("imap:", "mailtm:")):
         msg["In-Reply-To"] = reply_to_message_id
         msg["References"] = reply_to_message_id
@@ -78,3 +82,27 @@ def send_smtp_reply(
                 server.send_message(msg)
     except Exception as exc:
         raise ValueError(f"Failed to send email via {host}: {exc}") from exc
+
+
+def send_smtp_reply(
+    from_email: str,
+    password: str,
+    to_email: str,
+    subject: str,
+    body: str,
+    provider: Optional[str] = None,
+    imap_host: Optional[str] = None,
+    reply_to_message_id: Optional[str] = None,
+) -> None:
+    """Send an actual email reply over encrypted SMTP."""
+    send_smtp_email(
+        from_email=from_email,
+        password=password,
+        to_email=to_email,
+        subject=subject,
+        body=body,
+        provider=provider,
+        imap_host=imap_host,
+        reply_to_message_id=reply_to_message_id,
+        is_reply=True,
+    )
