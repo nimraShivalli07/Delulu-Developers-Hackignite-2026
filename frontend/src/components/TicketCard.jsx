@@ -60,10 +60,10 @@ export default function TicketCard({
       className={`glass-kanban-card group cursor-pointer rounded-[9px] border border-[#EAE5DD]/80 border-l-4 ${urgencyStyle.border} p-4 shadow-xs transition duration-200 hover:-translate-y-0.5 focus:ring-2 focus:ring-[#7B694E] focus:outline-none`}
     >
       {/* 1. Top Row: Urgency + Order ID on left, SLA Countdown on right */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <span
-            className={`inline-flex items-center gap-1 rounded-[5px] border px-2 py-0.5 text-[11px] font-bold ${urgencyStyle.badge}`}
+            className={`inline-flex shrink-0 items-center gap-1 rounded-[5px] border px-2 py-0.5 text-[11px] font-bold ${urgencyStyle.badge}`}
           >
             <span className={`h-1.5 w-1.5 rounded-full ${urgencyStyle.dot}`} />
             {ticket.urgency}
@@ -76,7 +76,7 @@ export default function TicketCard({
         </div>
 
         <div
-          className={`inline-flex shrink-0 items-center gap-1 rounded-[5px] px-2 py-0.5 font-mono text-[11px] font-bold ${
+          className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[5px] px-2 py-0.5 font-mono text-[11px] font-bold ${
             sla.state === 'overdue'
               ? 'animate-sla-overdue bg-[#8D3A3C] text-white'
               : sla.state === 'amber'
