@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { KANBAN_COLUMNS } from '../utils'
 import TicketCard from './TicketCard'
 
@@ -17,12 +18,39 @@ export default function KanbanBoard({
   onAdvanceStatus,
   updatingId,
 }) {
+  const [mobileStage, setMobileStage] = useState('All')
+
   return (
-    <div className="flex-1 min-h-0 overflow-hidden px-4 py-4 sm:px-6">
-      <div className="grid h-full min-h-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <div className="flex-1 px-3 py-3 md:min-h-0 md:overflow-hidden sm:px-6 sm:py-4">
+      {/* Mobile-only stage selector pills (hidden on tablet/desktop) */}
+      <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1 md:hidden">
+        {['All', ...KANBAN_COLUMNS].map((col) => {
+          const count =
+            col === 'All' ? tickets.length : tickets.filter((t) => t.status === col).length
+          const active = mobileStage === col
+          return (
+            <button
+              key={col}
+              type="button"
+              onClick={() => setMobileStage(col)}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                active
+                  ? 'border-[#3B1319] bg-[#3B1319] text-white'
+                  : 'glass-kpi border-[#EAE5DD]/80 text-[#3B1319]'
+              }`}
+            >
+              <span>{col}</span>
+              <span className="opacity-75 tabular-nums">({count})</span>
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:h-full md:min-h-0 md:grid-cols-2 xl:grid-cols-4">
         {KANBAN_COLUMNS.map((column) => {
           const columnTickets = tickets.filter((t) => t.status === column)
           const isResolvedHighlighted = column === 'Resolved' && highlightResolved
+          const hideOnMobile = mobileStage !== 'All' && mobileStage !== column
           return (
             <section
               key={column}
@@ -40,7 +68,7 @@ export default function KanbanBoard({
                   onAdvanceStatus(draggedId, column)
                 }
               }}
-              className={`flex h-full min-h-0 flex-col rounded-[10px] border p-3 transition ${
+              className={`${hideOnMobile ? 'hidden md:flex' : 'flex'} max-h-[460px] flex-col rounded-[10px] border p-3 transition md:h-full md:max-h-none md:min-h-0 ${
                 isResolvedHighlighted
                   ? 'glass-kanban-col-resolved border-[#60765B]/75 ring-2 ring-[#60765B]/45'
                   : 'glass-kanban-col border-[#EAE5DD]/70'

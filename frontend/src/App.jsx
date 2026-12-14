@@ -559,7 +559,7 @@ export default function App() {
             onCloseMobile={() => setMobileMenuOpen(false)}
           />
 
-          <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="flex h-full min-h-0 flex-1 flex-col overflow-y-auto md:overflow-hidden">
         <HeaderBar
           activeSection={activeSection}
           activeKpi={activeKpi}
@@ -615,7 +615,7 @@ export default function App() {
             Connecting to triage backend...
           </div>
         ) : activeSection === 'dashboard' ? (
-          <div className="flex-1 min-h-0 overflow-y-auto">
+          <div className="md:flex-1 md:min-h-0 md:overflow-y-auto">
             <DashboardView
               tickets={tickets}
               stats={stats}
@@ -631,7 +631,7 @@ export default function App() {
             />
           </div>
         ) : activeSection === 'bin' ? (
-          <div className="flex-1 min-h-0 space-y-3 overflow-y-auto px-4 py-4 sm:px-6">
+          <div className="space-y-3 px-4 py-4 sm:px-6 md:flex-1 md:min-h-0 md:overflow-y-auto">
             {binTickets.length === 0 ? (
               <div className="glass-empty-box rounded-[10px] border border-dashed border-[#C6B39A]/70 p-10 text-center text-xs text-[#61564D]">
                 Bin is empty. Deleted tickets appear here and can be restored anytime.
@@ -658,7 +658,7 @@ export default function App() {
             )}
           </div>
         ) : activeSection !== 'board' ? (
-          <div className="flex-1 min-h-0 overflow-y-auto">
+          <div className="md:flex-1 md:min-h-0 md:overflow-y-auto">
             <QueueDeskView
               section={activeSection}
               tickets={filteredTickets}
@@ -680,7 +680,7 @@ export default function App() {
             updatingId={updatingId}
           />
         ) : (
-          <div className="flex-1 min-h-0 overflow-y-auto">
+          <div className="md:flex-1 md:min-h-0 md:overflow-y-auto">
             <CompactListView
               tickets={filteredTickets}
               elapsedSeconds={elapsedSeconds}

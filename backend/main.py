@@ -2,13 +2,18 @@ import csv
 import io
 import json
 import os
+import secrets
+import sys
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Dict, List, Optional
 from urllib.parse import urlencode
 
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
 from assistant_service import handle_assistant_query
@@ -186,22 +191,37 @@ def supabase_login(
 @app.post("/api/auth/demo-inbox")
 def launch_live_demo_inbox(
     response: Response,
+    offline: bool = Query(default=False, description="Force offline local demo workspace without calling Mail.tm"),
     db: Session = Depends(get_db),
 ):
     """
-    Provision a real temporary Mail.tm inbox (https://api.mail.tm), persist an isolated
-    demo workspace in SQLite, populate starter triage tickets, and set an HttpOnly session cookie.
+    Provision a live temporary Mail.tm inbox (https://api.mail.tm), or seamlessly fall back
+    to an offline local demo workspace when running offline, populate starter triage tickets,
+    and set an HttpOnly session cookie.
     """
-    try:
-        addr, pw, token = provision_mail_tm_account()
-    except ValueError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    offline_mode = offline
+    addr = ""
+    pw = ""
+    token = ""
+    if not offline_mode:
+        try:
+            addr, pw, token = provision_mail_tm_account()
+        except ValueError:
+            offline_mode = True
+
+    if offline_mode:
+        addr = f"demo_{secrets.token_hex(4)}@correspond.local"
+        pw = ""
+        token = ""
+
+    provider_name = "offline_demo" if offline_mode else "mail_tm"
+    display_name = "Offline Demo Inbox" if offline_mode else "Live Demo Inbox"
 
     now_iso = datetime.now(timezone.utc).isoformat()
     user = User(
         email=addr,
-        name="Live Demo Inbox",
-        auth_provider="mail_tm",
+        name=display_name,
+        auth_provider=provider_name,
         created_at=now_iso,
     )
     db.add(user)
@@ -209,10 +229,10 @@ def launch_live_demo_inbox(
 
     acct = EmailAccount(
         user_id=user.id,
-        provider="mail_tm",
+        provider=provider_name,
         email_address=addr,
-        encrypted_access_token=encrypt_secret(token),
-        encrypted_imap_password=encrypt_secret(pw),
+        encrypted_access_token=encrypt_secret(token) if token else None,
+        encrypted_imap_password=encrypt_secret(pw) if pw else None,
         last_synced_at=now_iso,
         created_at=now_iso,
         updated_at=now_iso,
@@ -223,23 +243,30 @@ def launch_live_demo_inbox(
 
     synced_count = 0
     created_count = 0
-    try:
-        live_emails = fetch_mail_tm_messages(db, acct, max_results=25)
-        if live_emails:
-            batch = _process_email_batch(db, live_emails, user_id=user.id)
-            synced_count += batch.processed
-            created_count += batch.created_tickets
-    except Exception:
-        pass
+    if not offline_mode:
+        try:
+            live_emails = fetch_mail_tm_messages(db, acct, max_results=25)
+            if live_emails:
+                batch = _process_email_batch(db, live_emails, user_id=user.id)
+                synced_count += batch.processed
+                created_count += batch.created_tickets
+        except Exception:
+            pass
 
     sample_batch = _process_email_batch(db, build_sample_emails(), user_id=user.id)
     set_session_cookie(response, user)
-    write_audit_log(db, user.id, "demo_inbox_login", f"Provisioned live Mail.tm inbox {addr}")
+    write_audit_log(
+        db,
+        user.id,
+        "demo_inbox_login",
+        f"Provisioned {provider_name} inbox {addr}",
+    )
     session_data = _serialize_user_session(db, user)
     session_data["initial_sync"] = {
         "processed": synced_count + sample_batch.processed,
         "created_tickets": created_count + sample_batch.created_tickets,
         "live_address": addr,
+        "offline_mode": offline_mode,
     }
     return session_data
 
@@ -407,6 +434,15 @@ def sync_connected_inbox_now(
         )
 
     try:
+        if acct.provider == "offline_demo":
+            return BulkUploadResponse(
+                processed=0,
+                created_tickets=0,
+                escalated_follow_ups=0,
+                duplicates_prevented=0,
+                errors=[],
+                tickets=[],
+            )
         if acct.provider == "mail_tm":
             emails = fetch_mail_tm_messages(db, acct, max_results=max_results)
         elif acct.provider == "gmail_oauth":
@@ -1046,3 +1082,36 @@ def assistant_chat(
 ):
     """In-app AI Triage Assistant for navigating emails, queues, and replies (user-scoped)."""
     return handle_assistant_query(db, user_id=current_user.id, message=payload.message)
+
+
+# ---------------------------------------------------------------------------
+# Standalone / Offline Desktop SPA Serving (active in PyInstaller .exe build)
+# ---------------------------------------------------------------------------
+
+def _resolve_frontend_dist() -> Optional[Path]:
+    candidates = []
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(Path(meipass) / "frontend_dist")
+    if os.getenv("CORRESPOND_SERVE_SPA", "").strip() in {"1", "true", "yes"}:
+        candidates.append(Path(__file__).resolve().parent.parent / "frontend" / "dist")
+    for p in candidates:
+        if (p / "index.html").is_file():
+            return p
+    return None
+
+
+_SPA_DIST = _resolve_frontend_dist()
+if _SPA_DIST is not None:
+    _assets_dir = _SPA_DIST / "assets"
+    if _assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(_assets_dir)), name="spa_assets")
+
+    @app.get("/{full_path:path}")
+    def serve_spa(full_path: str):
+        if full_path.startswith("api/") or full_path == "api" or full_path == "health":
+            raise HTTPException(status_code=404, detail="Not found")
+        candidate = (_SPA_DIST / full_path).resolve()
+        if full_path and candidate.is_file() and _SPA_DIST.resolve() in candidate.parents:
+            return FileResponse(str(candidate))
+        return FileResponse(str(_SPA_DIST / "index.html"))

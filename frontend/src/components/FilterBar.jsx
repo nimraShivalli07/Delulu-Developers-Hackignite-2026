@@ -116,7 +116,7 @@ export default function FilterBar({
         </div>
 
         {/* Right: Single-Row Sort, Category, Urgency, Duplicates Only, View Toggle */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:gap-2">
           {showCategoryPills && (
             <select
               aria-label="Category filter"

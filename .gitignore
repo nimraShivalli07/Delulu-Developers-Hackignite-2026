@@ -8,5 +8,8 @@ backend/client_secret_*.json
 backend/.venv/
 backend/triage.db
 backend/__pycache__/
+backend/build/
+backend/*.spec
+backend/app_icon.ico
 frontend/node_modules/
 frontend/dist/

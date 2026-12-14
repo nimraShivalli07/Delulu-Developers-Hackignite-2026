@@ -83,9 +83,9 @@ export default function ChatbotWidget({
   }
 
   return (
-    <div className="fixed right-5 bottom-5 z-40">
+    <div className="fixed right-3 bottom-3 z-40 sm:right-5 sm:bottom-5">
       {open ? (
-        <div className="flex h-[480px] w-[350px] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-[12px] border border-[#C6B39A] bg-white shadow-2xl">
+        <div className="flex h-[480px] max-h-[calc(100dvh-2rem)] w-[350px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-[12px] border border-[#C6B39A] bg-white shadow-2xl">
           {/* Header */}
           <div className="flex items-center justify-between bg-[#3B1319] px-4 py-3 text-white">
             <div className="flex items-center gap-2">

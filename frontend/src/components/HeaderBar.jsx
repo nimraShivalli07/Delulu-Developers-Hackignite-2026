@@ -104,16 +104,17 @@ export default function HeaderBar({
             </h1>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {/* Manual Sync Inbox Now Button */}
             <button
               type="button"
               disabled={syncingInbox}
               onClick={onSyncInboxNow}
-              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#C6B39A] bg-[#F2EDE6] px-3 py-2 text-xs font-semibold text-[#3B1319] transition hover:bg-[#EDE7DE] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#C6B39A] bg-[#F2EDE6] px-2.5 py-1.5 text-[11px] font-semibold text-[#3B1319] transition hover:bg-[#EDE7DE] disabled:opacity-50 sm:px-3 sm:py-2 sm:text-xs"
             >
               <RefreshCw className={`h-3.5 w-3.5 text-[#3B1319] ${syncingInbox ? 'animate-spin' : ''}`} />
-              <span>{syncingInbox ? 'Syncing...' : 'Sync Inbox Now'}</span>
+              <span className="sm:hidden">{syncingInbox ? 'Syncing' : 'Sync'}</span>
+              <span className="hidden sm:inline">{syncingInbox ? 'Syncing...' : 'Sync Inbox Now'}</span>
             </button>
 
             {/* Consolidated Actions / Import Dropdown */}
@@ -121,9 +122,10 @@ export default function HeaderBar({
               <button
                 type="button"
                 onClick={() => setMenuOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#EAE5DD] bg-white px-3 py-2 text-xs font-semibold text-[#3B1319] transition hover:bg-[#F2EDE6]"
+                className="inline-flex items-center gap-1 rounded-[6px] border border-[#EAE5DD] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#3B1319] transition hover:bg-[#F2EDE6] sm:gap-1.5 sm:px-3 sm:py-2 sm:text-xs"
               >
-                <span>Actions / Import</span>
+                <span className="sm:hidden">Menu</span>
+                <span className="hidden sm:inline">Actions / Import</span>
                 <ChevronDown className="h-3.5 w-3.5 text-[#7B694E]" />
               </button>
 
@@ -194,7 +196,7 @@ export default function HeaderBar({
             <button
               type="button"
               onClick={onOpenCompose}
-              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#3B1319]/25 bg-white/80 px-3 py-2 text-xs font-semibold text-[#3B1319] transition hover:bg-[#FAF7F2]"
+              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#3B1319]/25 bg-white/80 px-2.5 py-1.5 text-[11px] font-semibold text-[#3B1319] transition hover:bg-[#FAF7F2] sm:px-3 sm:py-2 sm:text-xs"
             >
               <Send className="h-3.5 w-3.5" />
               Compose
@@ -204,10 +206,11 @@ export default function HeaderBar({
             <button
               type="button"
               onClick={onOpenPaste}
-              className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#3B1319] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#52262B]"
+              className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#3B1319] px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#52262B] sm:px-3.5 sm:py-2 sm:text-xs"
             >
               <MailPlus className="h-3.5 w-3.5" />
-              + Paste Email
+              <span className="sm:hidden">Paste</span>
+              <span className="hidden sm:inline">+ Paste Email</span>
             </button>
           </div>
         </div>

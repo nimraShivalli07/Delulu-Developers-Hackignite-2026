@@ -1,10 +1,20 @@
+import os
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from sqlalchemy import Boolean, Column, Float, ForeignKey, Integer, String, Text, create_engine
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 
 BASE_DIR = Path(__file__).resolve().parent
-DATABASE_PATH = BASE_DIR / "triage.db"
+_custom_data_dir = os.getenv("CORRESPOND_DATA_DIR", "").strip()
+if _custom_data_dir:
+    DATA_DIR = Path(_custom_data_dir)
+elif getattr(sys, "frozen", False):
+    DATA_DIR = Path(os.getenv("LOCALAPPDATA", str(Path.home()))) / "CorrespondIQ"
+else:
+    DATA_DIR = BASE_DIR
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+DATABASE_PATH = DATA_DIR / "triage.db"
 DATABASE_URL = f"sqlite:///{DATABASE_PATH.as_posix()}"
 
 engine = create_engine(

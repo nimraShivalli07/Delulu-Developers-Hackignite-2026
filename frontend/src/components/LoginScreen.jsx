@@ -205,9 +205,12 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
       const user = await launchDemoInbox()
       const liveAddr = user.initial_sync?.live_address || user.email
       const createdCount = user.initial_sync?.created_tickets ?? 0
+      const isOffline = Boolean(user.initial_sync?.offline_mode)
       onLogin(
         user,
-        `Live Demo Inbox ready (${liveAddr}) — ${createdCount} triage tickets loaded.`
+        isOffline
+          ? `Offline Demo Workspace ready — ${createdCount} triage tickets loaded.`
+          : `Live Demo Inbox ready (${liveAddr}) — ${createdCount} triage tickets loaded.`
       )
     } catch (err) {
       setError(err.message || 'Could not launch the live demo inbox right now.')
@@ -217,8 +220,8 @@ export default function LoginScreen({ onLogin, initialError = '' }) {
   }
 
   return (
-    <div className="flex h-screen items-center justify-center overflow-y-auto bg-transparent px-4 py-8 text-[#280B0F]">
-      <div className="glass-bar w-full max-w-md rounded-[12px] border border-[#EAE5DD]/75 p-7 shadow-lg">
+    <div className="flex h-screen items-start justify-center overflow-y-auto bg-transparent px-4 py-4 text-[#280B0F] sm:items-center sm:py-8">
+      <div className="glass-bar my-auto w-full max-w-md rounded-[12px] border border-[#EAE5DD]/75 p-5 shadow-lg sm:p-7">
         {/* Brand Header */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
